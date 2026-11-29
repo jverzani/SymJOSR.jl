@@ -26,7 +26,6 @@ const _RULESETS = Dict{Any,RuleSet}()
 
 const MAXDEPTH = Ref(50)
 const DEBUG = Ref(false)      # print each rule as it fires
-const _TRACE = Ref{Union{Nothing,Vector{OSRRule}}}(nothing)
 
 # ---- reading a rule
 
@@ -121,12 +120,12 @@ function _mkrule(file, r)
             d = _derived_bindings(d)
             d === nothing && return nothing
         end
-        c = Ctx(d, _DEPTH[])
+        c = Ctx(d, _state().depth)
         guards_hold(cons, c) || return nothing
         for (b1, b2) in dups
             (try isequal(_s(ev(b1, c)), _s(ev(b2, c))) catch; false end) && return nothing
         end
-        DEBUG[] && println("  "^_DEPTH[], "[", _DEPTH[], "] ", holder[].file, " #", holder[].id)
+        DEBUG[] && (k = _state().depth; println("  "^k, "[", k, "] ", holder[].file, " #", holder[].id))
         v = try
             ev(res, c)
         catch err
@@ -141,7 +140,7 @@ function _mkrule(file, r)
         end
         v isa Sym || v isa Number || return nothing
         v isa Sym && _has_int(v) && return nothing      # a sub-integral left: likewise
-        t = _TRACE[]
+        t = _state().trace
         t === nothing || push!(t, holder[])
         v
     end
@@ -239,25 +238,47 @@ unsupported_heads(R::RuleSet = load_rules()) = sort!(collect(R.missing); by = la
 
 # ---- integration
 
-const _DEPTH = Ref(0)
-const _RULESET = Ref{Union{Nothing,RuleSet}}(nothing)
+# The state of one integration: its rules, the trace of the rules applied (or nothing),
+# its deadline (time() at which it stops), the depth of the current Int[...] and the
+# integrands being integrated (see Cycle). It is a ScopedValue, set for each call by
+# integrate (and the test runner's _check), so that integrations on different tasks or
+# threads each have their own. Outside of one, _NO_CALL's (no rules, no deadline) is used.
+mutable struct CallState
+    rules::Union{Nothing,RuleSet}
+    trace::Union{Nothing,Vector{OSRRule}}
+    deadline::Float64
+    depth::Int
+    stack::Vector{Sym}
+end
+CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[])
+const _NO_CALL = CallState(nothing, nothing, Inf)
+const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
+_state() = _CALL[]
+# a new integration's state, with deadline time() + timeout; inside another integration
+# (a nested integrate), the outer deadline still applies
+_new_call(rules, trace, timeout::Real) = CallState(rules, trace, min(time() + Float64(timeout), _state().deadline))
 
 # an unevaluated integral
 _inert_int(u) = apply_function(:Int, Sym[u, X])
 
 struct TimedOut <: Exception end
+# Deprecated: a deadline for every integration in the session, before integrate had its
+# timeout keyword (SymJIntegrate set it). Still honored; not task-safe.
 const _DEADLINE = Ref(Inf)
 # The time limit is checked on entry to _int, before each rule is tried and for each
 # candidate match of a rule (its right side): a large integrand can keep one _int busy
 # trying ~7,000 rules for minutes without entering another (1.3.1 #157 took 860 s).
-_check_deadline() = time() > _DEADLINE[] && throw(TimedOut())
+function _check_deadline()
+    t = time()
+    (t > _state().deadline || t > _DEADLINE[]) && throw(TimedOut())
+    nothing
+end
 
 # The integrands being integrated, outermost first. A step that comes back to one of
 # them made no progress (RUBI's rules never do that, but approximations such as our
 # ExpandIntegrand can hand an integrand back unchanged), so it fails with Cycle, and the
 # rule whose result needed it is rejected: the next rule is tried.
 struct Cycle <: Exception end
-const _STACK = Sym[]
 
 # Int[x^m (c x)^n ..., x] for a product of powers of x and of c x, at least one of each:
 # x u/(s + 1), s the sum of the exponents, or x u log(x) when s = -1 (x u is then
@@ -294,16 +315,17 @@ function _int(u::Sym, depth::Int)
     # its 1.4.1 rule Int[v^m (b v)^n] := 1/b^m Int[(b v)^(m + n)] then comes back here)
     w = _monomial_int(u)
     w === nothing || return w
-    any(v -> isequal(v, u), _STACK) && throw(Cycle())
-    R = _RULESET[]::RuleSet
-    old = _DEPTH[]
-    _DEPTH[] = depth
+    st = _state()
+    any(v -> isequal(v, u), st.stack) && throw(Cycle())
+    R = st.rules::RuleSet
+    old = st.depth
+    st.depth = depth
     # Mathematica's automatic forms of products of trig functions (1/csc(x) is sin(x),
     # csc(x) sin(x)^2 is sin(x), cos(x) tan(x) is sin(x)), which RUBI's rules expect, are
     # tried only when the rules give up on u itself (9.3 #1, Unintegrable[u, x]): SymJ's
     # sin/cos forms are what many rules match (1/sin(x) as csc(x) everywhere lost 66 problems)
     v = _trig_canonical(u)
-    push!(_STACK, u)
+    push!(st.stack, u)
     try
         for r in R.rules
             _check_deadline()                      # once per rule tried
@@ -313,35 +335,43 @@ function _int(u::Sym, depth::Int)
     catch err
         (err isa GiveUp && !err.limit && !isequal(v, u) && isequal(_s(err.integrand), u)) || rethrow()
     finally
-        _DEPTH[] = old
-        pop!(_STACK)
+        st.depth = old
+        pop!(st.stack)
     end
     isequal(v, u) || return _int(v, depth + 1)
     _inert_int(u)
 end
 
 """
-    integrate(f, x; rules = load_rules(), trace = false)
+    integrate(f, x; rules = load_rules(), trace = false, timeout = Inf)
 
 An antiderivative of `f` in `x` by the RUBI rules, or `nothing` when they do not give
-one. With `trace = true`, a named tuple of the result and the rules applied, in order.
+one, or not within `timeout` seconds. With `trace = true`, a named tuple of the result,
+the rules applied, in order, and why it stopped: `status` is `:integrated`,
+`:unevaluated` (no antiderivative from the rules) or `:timeout`.
+
+The time limit is checked before each rule is tried and for each candidate match, so a
+call stops soon after it; a single guard or the final tidying of the answer is not
+interrupted. Calls on different tasks or threads are independent. A call made during
+another (nested) also keeps the outer call's deadline.
 """
-function integrate(f, x::Sym; rules::RuleSet = load_rules(), trace::Bool = false)
+function integrate(f, x::Sym; rules::RuleSet = load_rules(), trace::Bool = false, timeout::Real = Inf)
     g = subs(_s(f), x => X)
-    oldR, oldT = _RULESET[], _TRACE[]
-    _RULESET[] = rules
     steps = OSRRule[]
-    _TRACE[] = trace ? steps : nothing
+    status = :integrated
     v = try
-        _int(g, 0)
+        Base.ScopedValues.with(() -> _int(g, 0), _CALL => _new_call(rules, trace ? steps : nothing, timeout))
     catch err
-        err isa GiveUp || err isa Cycle || rethrow()
+        err isa TimedOut ? (status = :timeout) : err isa GiveUp || err isa Cycle ? (status = :unevaluated) : rethrow()
         nothing
-    finally
-        _RULESET[], _TRACE[] = oldR, oldT
     end
-    v = v === nothing || _has_int(v) ? nothing : subs(_tidy_result(v), X => x)
-    trace ? (result = v, steps = steps) : v
+    if v === nothing || _has_int(v)
+        status === :integrated && (status = :unevaluated)
+        v = nothing
+    else
+        v = subs(_tidy_result(v), X => x)
+    end
+    trace ? (result = v, steps = steps, status = status) : v
 end
 
 _has_int(e::Sym) = (e.kind == SymJ.FN && e.name === :Int) || any(_has_int, e.args) || any(_has_int, e.exps)

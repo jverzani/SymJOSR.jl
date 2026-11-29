@@ -150,16 +150,12 @@ end
 # differs from it by a constant is verified (_formal_match); otherwise, or when that is
 # not shown, the answer's derivative is compared with u numerically (_verify).
 function _check(u::Sym, rules, timeout; expected::Union{Sym,Nothing} = nothing)
-    oldR, oldT, oldD = _RULESET[], _TRACE[], _DEADLINE[]
-    _RULESET[], _TRACE[], _DEADLINE[] = rules, nothing, time() + timeout
     r = try
-        _int(u, 0)
+        Base.ScopedValues.with(() -> _int(u, 0), _CALL => _new_call(rules, nothing, timeout))
     catch err
         err isa InterruptException && rethrow()
         err isa TimedOut && return (:timeout, u, nothing)
         err isa GiveUp || err isa Cycle ? nothing : return (:error, u, sprint(showerror, err)[1:min(end, 200)])
-    finally
-        _RULESET[], _TRACE[], _DEADLINE[] = oldR, oldT, oldD
     end
     (r === nothing || _has_int(r)) && return (:unevaluated, u, r)
     ok = expected !== nothing && (try _formal_match(r, expected) catch; false end)

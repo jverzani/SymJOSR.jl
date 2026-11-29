@@ -214,15 +214,18 @@ _isexactrat(v) = v isa Sym && v.kind == SymJ.NUMBER && SymJ.isexact(v.num) && is
 # IdDict that keeps it alive, so that a reloaded rule set can't reuse its object id; the
 # values' cache is cleared when it grows large.)
 const _MATCHQ_PATTERNS = IdDict{Any,Dict{Any,Any}}()
+const _MATCHQ_LOCK = ReentrantLock()      # integrations on several threads share the cache
 _outer_names!(out, n) = (n isa AbstractString ? (wildcard(n) === nothing && n != "x" && !haskey(ATOMS, n) && push!(out, n)) :
     n isa AbstractVector && foreach(a -> _outer_names!(out, a), isapp(n) ? args(n) : n); out)
 _with_values(n, vals) = n isa AbstractString ? get(vals, n, n) :
     n isa AbstractVector ? (isapp(n) ? Any[head(n); [_with_values(a, vals) for a in args(n)]] : Any[_with_values(a, vals) for a in n]) : n
 function _matchq_pattern(p, vals = Dict{String,Any}())
-    byvals = get!(() -> Dict{Any,Any}(), _MATCHQ_PATTERNS, p)
-    length(byvals) > 1000 && empty!(byvals)
     key = Tuple(sort!([(k, v) for (k, v) in vals]; by = first))
-    get!(() -> SymJ.pattern(pat(_with_values(p, vals))), byvals, key)
+    @lock _MATCHQ_LOCK begin
+        byvals = get!(() -> Dict{Any,Any}(), _MATCHQ_PATTERNS, p)
+        length(byvals) > 1000 && empty!(byvals)
+        get!(() -> SymJ.pattern(pat(_with_values(p, vals))), byvals, key)
+    end
 end
 pat(n::Sym) = n
 
@@ -265,8 +268,8 @@ function _local_bindings(lst, bare::Bool = false)
 end
 
 # a Module local without a value is a new symbol, as Mathematica's x$123
-const _LOCALS = Ref(0)
-_fresh(n) = Sym(Symbol(n, "\$", _LOCALS[] += 1))
+const _LOCALS = Threads.Atomic{Int}(0)
+_fresh(n) = Sym(Symbol(n, "\$", Threads.atomic_add!(_LOCALS, 1) + 1))
 
 function _with(as, c::Ctx; bare::Bool = false)
     length(as) == 2 || throw(OSRError("With: arity"))
