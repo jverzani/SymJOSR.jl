@@ -500,6 +500,35 @@ end
     end
 end
 
+@testset "integrate: timeout, and per-call state" begin
+    R = S.load_rules()
+    # a time limit: nothing (status :timeout), at the first check
+    t = @elapsed r = S.integrate(sqrt(tan(x)), x; rules = R, timeout = 1e-3)
+    @test r === nothing && t < 1.0
+    tr = S.integrate(sqrt(tan(x)), x; rules = R, timeout = 1e-3, trace = true)
+    @test tr.result === nothing && tr.status === :timeout
+    tr = S.integrate(x^2, x; rules = R, trace = true)
+    @test isequal(tr.result, x^3 / 3) && tr.status === :integrated && !isempty(tr.steps)
+    @test S.integrate(exp(x^2) * x^2 / log(x), x; rules = R, trace = true).status === :unevaluated
+    # the deprecated session-wide deadline is still honored
+    old = S._DEADLINE[]
+    S._DEADLINE[] = time() - 1
+    try
+        @test S.integrate(x^2, x; rules = R) === nothing
+    finally
+        S._DEADLINE[] = old
+    end
+    # a nested call keeps the outer deadline; the state is restored after a call
+    Base.ScopedValues.with(S._CALL => S._new_call(R, nothing, -1)) do
+        @test S.integrate(x^2, x; rules = R) === nothing
+    end
+    @test S._state() === S._NO_CALL && S._state().deadline == Inf && isempty(S._NO_CALL.stack)
+    # calls on other tasks are independent: one timing out does not stop the other
+    t1 = Threads.@spawn S.integrate(sqrt(tan(x)), x; rules = R, timeout = 1e-3)
+    t2 = Threads.@spawn S.integrate(x * cos(x), x; rules = R)
+    @test fetch(t1) === nothing && isequal(fetch(t2), x * sin(x) + cos(x))
+end
+
 @testset "SimplerIntegrandQ" begin
     X = S.X
     Q = S.FUNCS["SimplerIntegrandQ"]
