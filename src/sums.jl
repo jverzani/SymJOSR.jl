@@ -38,7 +38,7 @@ function _intterm(u::Sym)
         isone(m) && isone(c) && v.kind == SymJ.ADD && return _intsum(v)
         return c * v^(m + 1) / (b * (m + 1))
     end
-    c * _int(w, _DEPTH[] + 1)
+    c * _int(w, _state().depth + 1)
 end
 FUNCS["IntSum"] = (u, x) -> _intsum(_s(u))
 FUNCS["IntTerm"] = (u, x) -> _intterm(_s(u))
