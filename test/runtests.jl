@@ -486,6 +486,20 @@ end
     end
 end
 
+@testset "Euler substitutions" begin
+    R = S.load_rules()
+    X = S.X
+    E = S.FUNCS["EulerIntegrandQ"]
+    @test E(1 / (X + sqrt(X^2 + X + 1)), X) && E(sqrt(X^2 + 2X + 3) / (X + sqrt(X^2 + 2X + 3)), X)
+    @test !E(1 / ((X^2 + 1) * sqrt(X^2 + X + 1)), X) && !E(X / (X + sqrt(X^2 - 1))^3, X)
+    # the three substitutions: c > 0, a > 0, and neither (a < 0, c < 0)
+    for u in (1 / (X + sqrt(X^2 + X + 1)), 1 / (X - sqrt(1 + X - X^2))^2, 1 / (2X + sqrt(-X^2 + 3X - 2)))
+        @test S.FUNCS["FunctionOfSquareRootOfQuadratic"](u, X) !== false
+        r = S.integrate(u, X; rules = R)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "integrate: timeout, and per-call state" begin
     R = S.load_rules()
     # a time limit: nothing (status :timeout), at the first check
