@@ -514,3 +514,15 @@ end
     t2 = Threads.@spawn S.integrate(x * cos(x), x; rules = R)
     @test fetch(t1) === nothing && isequal(fetch(t2), x * sin(x) + cos(x))
 end
+
+@testset "SimplerIntegrandQ" begin
+    X = S.X
+    Q = S.FUNCS["SimplerIntegrandQ"]
+    # common factors cancelled first; then fewer leaves, or lower degrees
+    @test Q(1 / (X + 1), (X - 1) / ((X + 1) * (X^2 - 1) / (X + 1)), X)
+    @test !Q(X^2 + 2X + 1, (X + 1)^2, X)
+    @test Q(log(X), (X^2 - 1) * log(X) / ((X - 1) * (X + 1)), X)
+    @test S._rational_function_exponents((X^2 + 1) / (X^3 - X), X) == (2, 3)
+    @test S._rational_function_exponents(X + 1 / X, X) == (2, 1)
+    @test S._cancel_common_factors(sin(X) * (X + 1), sin(X) * X^2) == (X + 1, X^2)
+end
