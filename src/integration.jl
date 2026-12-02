@@ -16,7 +16,9 @@ struct RuleSet
     missing::Dict{String,Int}     # unsupported head or name => number of rules it stops
     source::Any
     errata::Vector{NamedTuple{(:file, :id, :action, :issue),Tuple{String,Int,String,String}}}  # OSR errata applied
+    index::RuleIndex              # the rules by the functions their patterns need (ruleindex.jl)
 end
+RuleSet(rules, skipped, missing, source, errata) = RuleSet(rules, skipped, missing, source, errata, RuleIndex(rules))
 Base.show(io::IO, R::RuleSet) =
     print(io, "RuleSet(", length(R.rules), " rules loaded, ", length(R.skipped), " skipped)")
 
@@ -326,8 +328,14 @@ function _int(u::Sym, depth::Int)
     # sin/cos forms are what many rules match (1/sin(x) as csc(x) everywhere lost 66 problems)
     v = _trig_canonical(u)
     push!(st.stack, u)
+    ix = R.index
+    hm = _head_mask(u, ix.bits)
     try
-        for r in R.rules
+        for (i, r) in enumerate(R.rules)
+            if !_may_match(ix, i, hm)              # its pattern needs a function u lacks
+                INDEX_CHECK[] && _pattern_matches(r, u) && Threads.atomic_add!(INDEX_MISSES, 1)
+                continue
+            end
             _check_deadline()                      # once per rule tried
             w = r.rule(u)
             w === nothing || return _s(w)

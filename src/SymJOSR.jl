@@ -39,6 +39,7 @@ include("simpler.jl")
 include("euler.jl")
 include("trigreduce.jl")
 include("specialfunctions.jl")
+include("ruleindex.jl")
 include("integration.jl")
 include("testsuite.jl")
 

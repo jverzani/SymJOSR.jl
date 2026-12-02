@@ -540,3 +540,25 @@ end
     @test S._rational_function_exponents(X + 1 / X, X) == (2, 1)
     @test S._cancel_common_factors(sin(X) * (X + 1), sin(X) * X^2) == (X + 1, X^2)
 end
+
+@testset "rule index" begin
+    R = S.load_rules()
+    X = S.X
+    ix = R.index
+    @test length(ix.masks) == length(R.rules) && haskey(ix.bits, :sin) && haskey(ix.bits, :asech)
+    # the index never skips a rule whose pattern matches
+    for u in (sin(X)^3, X^2 * exp(X), asech(a * X) / X, sqrt(1 + X^2), (a + b * X)^m * (c + d * X)^m,
+              log(X) * sin(X) / (1 + tan(X)), atan(X) / (1 + X^2), cosh(X)^2 * sinh(X))
+        hm = S._head_mask(u, ix.bits)
+        @test !any(i -> !S._may_match(ix, i, hm) && S._pattern_matches(R.rules[i], u), eachindex(R.rules))
+    end
+    # and skips most rules for an algebraic integrand (none of the trig, log, inverse … rules)
+    @test count(i -> S._may_match(ix, i, S._head_mask(X^2 + 1, ix.bits)), eachindex(R.rules)) < length(R.rules) / 2
+    # a check mode that tries the skipped rules too (finds none that match)
+    S.INDEX_CHECK[] = true
+    try
+        @test S.integrate(x * sin(x)^2, x; rules = R) !== nothing && S.INDEX_MISSES[] == 0
+    finally
+        S.INDEX_CHECK[] = false
+    end
+end
