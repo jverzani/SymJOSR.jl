@@ -33,10 +33,10 @@ function _needed_heads!(out::Set{Symbol}, p::_PNodeT)
     elseif K == SymJ._P_HEAD || K == SymJ._P_POW
         foreach(q -> _needed_heads!(out, q), p.kids)
     elseif K == SymJ._P_MUL
-        foreach(l -> _pnode_heads!(out, l), p.lits)
+        foreach(l -> _pnode_heads!(out, l), p.literals)
         foreach(q -> _needed_heads!(out, q), p.kids)
     elseif K == SymJ._P_ADD
-        foreach(l -> _pnode_heads!(out, l), p.lits)
+        foreach(l -> _pnode_heads!(out, l), p.literals)
         for q in p.kids
             _optional_term(q) || _needed_heads!(out, q)
         end
