@@ -171,13 +171,21 @@ end
 # (atanh(exp(a + b x)), polylogs of exp(a + b x), …) can fail the numeric check, whose
 # points fall on their branch cuts; an answer equal to one of them up to a constant is as
 # good as RUBI's. (No simplify: on AppellF1 answers with fractional powers it took
-# minutes, and can not be interrupted.)
+# minutes, and can not be interrupted.) cancel, and the expansion of the derivative, only
+# when SymJ estimates the expansions small: past its
+# limit cancel puts the terms over a common denominator (_together_lcm), which did not
+# finish on 1.2.1.2 #2519 and 1.2.1.4 #364, and it expands the denominator (on 1.2.1.5
+# #13 a product estimated at 4e8 terms). The numeric check then decides.
+const _FORMAL_EXPAND_LIMIT = 10^5    # terms, by SymJ.estimate_expand_size (cancel's own limit)
 function _formal_match(r::Sym, e::Sym)
     isequal(r, e) && return true
     t = expand(r - e); has(t, X) || return true
     t = expand(_imag_to_hyp(_unshift(r)) - _imag_to_hyp(_unshift(e))); has(t, X) || return true
+    any(p -> SymJ.estimate_expand_size(p) > _FORMAL_EXPAND_LIMIT, SymJ.numer_denom(t)) && return false
     t = cancel(t); has(t, X) || return true
-    iszero(expand(diff(t, X)))
+    d = diff(t, X)
+    SymJ.estimate_expand_size(d) > _FORMAL_EXPAND_LIMIT && return false
+    iszero(expand(d))
 end
 
 # sin(i u) = i sinh(u), cos(i u) = cosh(u), tan(i u) = i tanh(u), cot(i u) = -i coth(u),
