@@ -562,3 +562,14 @@ end
         S.INDEX_CHECK[] = false
     end
 end
+
+@testset "LinearQ, QuadraticQ of a list" begin
+    X = S.X
+    lq, qq = S.FUNCS["LinearQ"], S.FUNCS["QuadraticQ"]
+    @test lq(Any[a + b * X, c + d * X], X) && !lq(Any[a + b * X, c + d * X^2], X) && lq(Any[], X)
+    @test qq(Any[a + b * X^2, c + d * X + X^2], X) && !qq(Any[a + b * X^2, c + d * X], X)
+    @test lq(a + b * X, X) && !lq(a, X) && qq(X^2, X) && !qq(X, X)
+    # as a rule's constraint, with the list built by OSR's List
+    c1 = S.Ctx(Dict{Symbol,Any}(:u => a + b * X, :v => c + d * X), 0)
+    @test S.ev(Any["LinearQ", Any["List", "u", "v"], "x"], c1) === true
+end
