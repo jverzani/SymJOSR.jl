@@ -573,3 +573,23 @@ end
     c1 = S.Ctx(Dict{Symbol,Any}(:u => a + b * X, :v => c + d * X), 0)
     @test S.ev(Any["LinearQ", Any["List", "u", "v"], "x"], c1) === true
 end
+
+@testset "SymJ's time limit" begin
+    X = S.X
+    @test S._timedout(S.TimedOut()) && S._timedout(SymJ.TimeLimitExceeded(1.0)) && !S._timedout(ErrorException("x"))
+    # the checker's formal comparison: cancel needed, and stopped by a limit (then false,
+    # and the numeric check decides)
+    q = X + a + b + c + 1
+    r = expand(q^6 * (X - a)) / expand(q^5)
+    e = expand(q * (X - a)) + 7
+    @test S._formal_match(r, e)
+    @test !SymJ.with_time_limit(() -> S._formal_match(r, e), 0.0)
+    # integrate's timeout also stops SymJ's computations inside the rules
+    t0 = time()
+    v = S.integrate(subs(r, X => x), x; trace = true, timeout = 0.5)
+    @test v.status === :timeout && time() - t0 < 5
+    # and so does a SymJ time limit around the call, without a timeout
+    t0 = time()
+    v = SymJ.with_time_limit(() -> S.integrate(subs(r, X => x), x; trace = true), 0.5)
+    @test v.status === :timeout && time() - t0 < 5
+end

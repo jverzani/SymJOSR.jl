@@ -136,12 +136,15 @@ function _mkrule(file, r)
             # branch's failure, a cycle among rules for instance, would stop the whole
             # integration while another rule could do it)
             err isa GiveUp && !err.limit && return nothing
-            (err isa GiveUp || err isa TimedOut) && rethrow()
+            (err isa GiveUp || _timedout(err)) && rethrow()
             err isa InterruptException && rethrow()
             return nothing
         end
         v isa Sym || v isa Number || return nothing
         v isa Sym && _has_int(v) && return nothing      # a sub-integral left: likewise
+        # no answer computed past the deadline: a SymJ computation it stopped may have
+        # been taken (in a predicate's catch) as a weaker or different answer
+        _check_deadline()
         t = _state().trace
         t === nothing || push!(t, holder[])
         v
@@ -257,8 +260,12 @@ const _NO_CALL = CallState(nothing, nothing, Inf)
 const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
 _state() = _CALL[]
 # a new integration's state, with deadline time() + timeout; inside another integration
-# (a nested integrate), the outer deadline still applies
-_new_call(rules, trace, timeout::Real) = CallState(rules, trace, min(time() + Float64(timeout), _state().deadline))
+# (a nested integrate), the outer deadline still applies, and so does a SymJ time limit
+# around the call (SymJ.with_time_limit), so that it also stops the search over the rules
+function _new_call(rules, trace, timeout::Real)
+    t = time()
+    CallState(rules, trace, min(t + Float64(timeout), _state().deadline, t + SymJ.time_remaining_before_limit()))
+end
 
 # an unevaluated integral
 _inert_int(u) = apply_function(:Int, Sym[u, X])
@@ -275,6 +282,12 @@ function _check_deadline()
     (t > _state().deadline || t > _DEADLINE[]) && throw(TimedOut())
     nothing
 end
+# The same limit for SymJ's own long computations (cancel, gcd, expand, …), which
+# _check_deadline can't reach: run under SymJ.with_time_limit, they throw
+# SymJ.TimeLimitExceeded past it, taken as TimedOut. (A call nested in another keeps the
+# outer, earlier limit: with_time_limit never extends one.)
+_limited(f, timeout::Real) = isfinite(timeout) ? SymJ.with_time_limit(f, timeout) : f()
+_timedout(err) = err isa TimedOut || err isa SymJ.TimeLimitExceeded
 
 # The integrands being integrated, outermost first. A step that comes back to one of
 # them made no progress (RUBI's rules never do that, but approximations such as our
@@ -358,19 +371,21 @@ one, or not within `timeout` seconds. With `trace = true`, a named tuple of the 
 the rules applied, in order, and why it stopped: `status` is `:integrated`,
 `:unevaluated` (no antiderivative from the rules) or `:timeout`.
 
-The time limit is checked before each rule is tried and for each candidate match, so a
-call stops soon after it; a single guard or the final tidying of the answer is not
-interrupted. Calls on different tasks or threads are independent. A call made during
-another (nested) also keeps the outer call's deadline.
+The time limit is checked before each rule is tried and for each candidate match, and
+SymJ's own long computations (`cancel`, `gcd`, `expand`, …) stop at it too
+(`SymJ.with_time_limit`), so a call stops soon after it; the final tidying of the answer
+is not limited. A `SymJ.with_time_limit` around the call limits it the same way. Calls on
+different tasks or threads are independent. A call made during another (nested) also
+keeps the outer call's deadline.
 """
 function integrate(f, x::Sym; rules::RuleSet = load_rules(), trace::Bool = false, timeout::Real = Inf)
     g = subs(_s(f), x => X)
     steps = OSRRule[]
     status = :integrated
     v = try
-        Base.ScopedValues.with(() -> _int(g, 0), _CALL => _new_call(rules, trace ? steps : nothing, timeout))
+        Base.ScopedValues.with(() -> _limited(() -> _int(g, 0), timeout), _CALL => _new_call(rules, trace ? steps : nothing, timeout))
     catch err
-        err isa TimedOut ? (status = :timeout) : err isa GiveUp || err isa Cycle ? (status = :unevaluated) : rethrow()
+        _timedout(err) ? (status = :timeout) : err isa GiveUp || err isa Cycle ? (status = :unevaluated) : rethrow()
         nothing
     end
     if v === nothing || _has_int(v)

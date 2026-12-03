@@ -120,7 +120,7 @@ function guards_hold(cs, c::Ctx)
         ok = try
             truthy(ev(g, c))
         catch err
-            (err isa InterruptException || err isa TimedOut || err isa GiveUp) && rethrow()
+            (err isa InterruptException || _timedout(err) || err isa GiveUp) && rethrow()
             false
         end
         ok || return false

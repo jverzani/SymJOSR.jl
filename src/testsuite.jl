@@ -151,10 +151,10 @@ end
 # not shown, the answer's derivative is compared with u numerically (_verify).
 function _check(u::Sym, rules, timeout; expected::Union{Sym,Nothing} = nothing)
     r = try
-        Base.ScopedValues.with(() -> _int(u, 0), _CALL => _new_call(rules, nothing, timeout))
+        Base.ScopedValues.with(() -> _limited(() -> _int(u, 0), timeout), _CALL => _new_call(rules, nothing, timeout))
     catch err
         err isa InterruptException && rethrow()
-        err isa TimedOut && return (:timeout, u, nothing)
+        _timedout(err) && return (:timeout, u, nothing)
         err isa GiveUp || err isa Cycle ? nothing : return (:error, u, sprint(showerror, err)[1:min(end, 200)])
     end
     (r === nothing || _has_int(r)) && return (:unevaluated, u, r)
@@ -171,13 +171,24 @@ end
 # (atanh(exp(a + b x)), polylogs of exp(a + b x), …) can fail the numeric check, whose
 # points fall on their branch cuts; an answer equal to one of them up to a constant is as
 # good as RUBI's. (No simplify: on AppellF1 answers with fractional powers it took
-# minutes, and can not be interrupted.) cancel, and the expansion of the derivative, only
-# when SymJ estimates the expansions small: past its
-# limit cancel puts the terms over a common denominator (_together_lcm), which did not
-# finish on 1.2.1.2 #2519 and 1.2.1.4 #364, and it expands the denominator (on 1.2.1.5
-# #13 a product estimated at 4e8 terms). The numeric check then decides.
+# minutes.) The whole comparison runs under a time limit (SymJ.with_time_limit): cancel's
+# gcd took minutes on some answers whatever its method (1.2.2.7 #5: 50 s with :auto,
+# 0.2 s with :zippel; #21 past 330 s with each). Before that, cancel and the expansion of
+# the derivative are skipped when SymJ estimates the expansions large, which is cheaper
+# than waiting out the limit: past it cancel puts the terms over a common denominator
+# (_together_lcm), and it expands the denominator (1.2.1.5 #13: a product estimated at
+# 4e8 terms). When the limit or an estimate stops it, the numeric check decides.
 const _FORMAL_EXPAND_LIMIT = 10^5    # terms, by SymJ.estimate_expand_size (cancel's own limit)
+const _FORMAL_TIME = 3.0             # seconds
 function _formal_match(r::Sym, e::Sym)
+    try
+        SymJ.with_time_limit(() -> _formal_match_steps(r, e), _FORMAL_TIME)
+    catch err
+        err isa SymJ.TimeLimitExceeded && return false
+        rethrow()
+    end
+end
+function _formal_match_steps(r::Sym, e::Sym)
     isequal(r, e) && return true
     t = expand(r - e); has(t, X) || return true
     t = expand(_imag_to_hyp(_unshift(r)) - _imag_to_hyp(_unshift(e))); has(t, X) || return true
