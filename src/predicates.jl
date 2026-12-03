@@ -309,8 +309,14 @@ FUNCS["PolyQ"] = function (u, x, n = nothing)
     _isinteger(n) ? length(cs) - 1 == _rat(n) : false
 end
 FUNCS["PolynomialQ"] = FUNCS["PolyQ"]
-@osrfunc LinearQ(u, x) = FUNCS["PolyQ"](u, x, Sym(1)) && !iszero(_coeffs(u, x)[2])
-@osrfunc QuadraticQ(u, x) = FUNCS["PolyQ"](u, x, Sym(2)) && !iszero(_coeffs(u, x)[3])
+# LinearQ[u, x], QuadraticQ[u, x]: u of degree 1 (2) in x; for a list u, each element is.
+# (The list form guards 45 rules, on products of several linear or quadratic factors:
+# LinearQ[{u, v, w}, x]. It threw, which guards_hold takes as false, so those rules never
+# applied, and the throws were about half the integration time of the test sample.)
+@osrfunc LinearQ(u, x) = u isa AbstractVector ? all(v -> FUNCS["LinearQ"](v, x), u) :
+    FUNCS["PolyQ"](u, x, Sym(1)) && !iszero(_coeffs(u, x)[2])
+@osrfunc QuadraticQ(u, x) = u isa AbstractVector ? all(v -> FUNCS["QuadraticQ"](v, x), u) :
+    FUNCS["PolyQ"](u, x, Sym(2)) && !iszero(_coeffs(u, x)[3])
 FUNCS["Expon"] = (u, x) -> (cs = _coeffs(u, x); cs === nothing ? throw(OSRError("Expon")) : Sym(length(cs) - 1))
 FUNCS["Coefficient"] = function (u, x, n = Sym(1))
     cs = _coeffs(u, x)
