@@ -187,5 +187,5 @@ function _normalize_integrand(u::Sym, x::Sym)
 end
 
 FUNCS["NormalizeIntegrand"] = (u, x) -> _normalize_integrand(_s(u), _s(x))
-FUNCS["UnsameQ"] = (u, v) -> !isequal(_s(u), _s(v))
-FUNCS["SameQ"] = (u, v) -> isequal(_s(u), _s(v))
+FUNCS["UnsameQ"] = (u, v) -> (r = _same_function(u, v)) === nothing ? !isequal(_s(u), _s(v)) : !r
+FUNCS["SameQ"] = (u, v) -> (r = _same_function(u, v)) === nothing ? isequal(_s(u), _s(v)) : r
