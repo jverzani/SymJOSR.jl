@@ -593,3 +593,16 @@ end
     v = SymJ.with_time_limit(() -> S.integrate(subs(r, X => x), x; trace = true), 0.5)
     @test v.status === :timeout && time() - t0 < 5
 end
+
+@testset "EqQ, SameQ of functions" begin
+    for (F, yes, no) in ((sin, "Sin", "Cos"), (cot, "cot", "Tan"), (asinh, "Asinh", "Asin"))
+        c1 = S.Ctx(Dict{Symbol,Any}(:F => F), 0)
+        @test S.ev(Any["EqQ", "F", yes], c1) === true && S.ev(Any["EqQ", "F", no], c1) === false
+        @test S.ev(Any["SameQ", "F", yes], c1) === true && S.ev(Any["UnsameQ", "F", no], c1) === true
+        @test S.ev(Any["NeQ", "F", no], c1) === true
+        @test S.ev(Any["Or", Any["EqQ", "F", no], Any["EqQ", "F", yes]], c1) === true
+    end
+    c1 = S.Ctx(Dict{Symbol,Any}(:F => sin, :u => sin(x)), 0)
+    @test S.ev(Any["EqQ", "F", "u"], c1) === false       # a function is not an expression
+    @test S.FUNCS["EqQ"](sin(x), sin(x)) && !S.FUNCS["EqQ"](sin(x), cos(x))
+end

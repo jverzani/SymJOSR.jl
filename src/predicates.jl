@@ -98,8 +98,18 @@ _all(f, u) = f(u)
 # ---- structure and value
 
 @osrfunc FreeQ(u, x) = _all(t -> !(t isa Sym) || !has(t, _s(x)), u)
-@osrfunc EqQ(u, v) = _eq(u, v)
-@osrfunc NeQ(u, v) = !_eq(u, v)
+# a function as a value (a head slot's, F in F[u], or a name such as Cot): compared by
+# name, as MemberQ does; nothing when neither side is one. (EqQ[F, Cot] threw, which a
+# constraint takes as false: the 4.7.5 rules guarded by Or[EqQ[F, Cot], EqQ[F, cot]]
+# never applied.)
+# (a Sym is a Function too: SymJ's expressions are callable)
+_isfunctionvalue(u) = !(u isa Sym) && (u isa Function || u isa FuncName)
+function _same_function(u, v)
+    (_isfunctionvalue(u) || _isfunctionvalue(v)) || return nothing
+    _isfunctionvalue(u) && _isfunctionvalue(v) && _fname(u) === _fname(v)
+end
+@osrfunc EqQ(u, v) = (r = _same_function(u, v)) === nothing ? _eq(u, v) : r
+@osrfunc NeQ(u, v) = (r = _same_function(u, v)) === nothing ? !_eq(u, v) : !r
 @osrfunc IntegerQ(u) = _isinteger(u)
 FUNCS["IntegersQ"] = (us...) -> all(_isinteger, us)
 FUNCS["RationalQ"] = (us...) -> all(_isrational, us)
