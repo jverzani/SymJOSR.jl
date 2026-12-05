@@ -1,0 +1,4 @@
+# typos (crate-ci/typos) spell check configuration
+[default.extend-words]
+# a surname: the OSR rules' copyright holder, named in src/precompile.jl's MIT notice
+Celles = "Celles"
