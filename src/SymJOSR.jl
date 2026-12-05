@@ -42,6 +42,7 @@ include("specialfunctions.jl")
 include("ruleindex.jl")
 include("integration.jl")
 include("testsuite.jl")
+include("precompile.jl")
 
 __init__() = _register_functions()
 
