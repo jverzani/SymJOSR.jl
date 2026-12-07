@@ -638,3 +638,12 @@ end
     @test S._exact_zero(sin(X)^2 + cos(X)^2 - 1, [X => Sym(1 // 3)])
     @test !S._exact_zero(sin(X), [X => Sym(1 // 3)])
 end
+
+@testset "Expon, with Min" begin
+    X = S.X
+    c(u) = S.Ctx(Dict{Symbol,Any}(:u => u), 0)
+    @test isequal(S.ev(Any["Expon", "u", "x"], c(X^3 + X^2)), Sym(3))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Min"], c(X^3 + X^2)), Sym(2))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Min"], c(a * X^4 + X + 1)), Sym(0))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Max"], c(a * X^4 + X)), Sym(4))
+end
