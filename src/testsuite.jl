@@ -32,6 +32,22 @@ function _verify(r::Sym, f::Sym; points = 3)
     _verify_at(d, f, syms, zs, Sym[], points, Random.Xoshiro(hash(string(f))), false, floats) === true
 end
 
+# A disagreement in floats is confirmed at the exact point: a long answer can lose most
+# of its digits to cancellation (4.1.7 #230, sin^8/(a - b sin^4)^3: d/dx r - f was 5e-6
+# in floats against f = 14, and is 0). SymJ's N raises its precision until the value is
+# certain, which can take long (see _verify_at), so it is limited; a point it doesn't
+# settle in time stays a disagreement.
+const _EXACT_TIME = 2.0               # seconds
+function _exact_zero(d, qs)
+    v = try
+        SymJ.with_time_limit(() -> N(subs(d, qs...)), _EXACT_TIME)
+    catch err
+        err isa InterruptException && rethrow()
+        return false
+    end
+    v isa Number && abs(v) <= 1e-20       # N gives 0.0 (or a tiny value) for an exact zero
+end
+
 # a function other than log: evaluated at floats (see _verify_at)
 _has_special(e::Sym) = (e.kind == SymJ.FN && e.name !== :log) ||
     any(_has_special, e.args) || any(_has_special, e.exps)
@@ -49,8 +65,8 @@ function _verify_at(d, f, syms, zs, bs, points, rng, fair, floats)
         # arguments raises its BigFloat precision until the value is certain, which took
         # ~10 s for a ₂F₁ and did not finish for incomplete gammas of complex arguments,
         # or for sqrt(a + b asin(c x)) where c x > 1
-        ps = [s => Sym((signed && rand(rng, Bool) ? -v : v) // 997) for (s, v) in zip(syms, vs) if v != 997]
-        floats && (ps = [s => Sym(Float64(v.num)) for (s, v) in ps])
+        qs = [s => Sym((signed && rand(rng, Bool) ? -v : v) // 997) for (s, v) in zip(syms, vs) if v != 997]
+        ps = floats ? [s => Sym(Float64(v.num)) for (s, v) in qs] : qs
         length(ps) == length(syms) || continue
         all(b -> _positive_at(b, ps, floats), bs) || continue
         any(z -> _on_cut(z, ps, floats), zs) && (signed = true; continue)
@@ -58,7 +74,7 @@ function _verify_at(d, f, syms, zs, bs, points, rng, fair, floats)
         fv = try _num(subs(f, ps...), floats) catch; continue end
         dv isa Number && fv isa Number || return false
         isfinite(dv) && isfinite(fv) || continue
-        abs(dv) <= 1e-8 * (1 + abs(fv)) || return false
+        abs(dv) <= 1e-8 * (1 + abs(fv)) || (floats && _exact_zero(d, qs)) || return false
         (good += 1) == points && return true
     end
     nothing
