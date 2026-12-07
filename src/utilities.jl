@@ -146,6 +146,11 @@ function _split_quadratic(u::Sym)
     dd, e = cn[1], length(cn) == 2 ? cn[2] : SymJ.ZERO
     disc = expand(b^2 - 4a * c)
     (iszero(c) || iszero(disc)) && return nothing
+    # a quadratic that factors over the rationals (c x^2 + b x, c^2 x^2 - 1, (b - 2x)^2)
+    # is left to partial fractions: sqrt of its discriminant (b^2) stays unsimplified, and
+    # b - sqrt(b^2) is 0 for b > 0 (RUBI's Rt simplifies it)
+    f = try factor(d) catch; d end
+    (f.kind == SymJ.POW || (f.kind == SymJ.MUL && count(a -> has(a, X), f.args) >= 2)) && return nothing
     q = FUNCS["Rt"](disc, 2)
     r = (2c * dd - b * e) / q
     (e + r) / (b - q + 2c * X) + (e - r) / (b + q + 2c * X)

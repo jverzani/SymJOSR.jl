@@ -656,6 +656,8 @@ end
         @test v.kind == SymJ.ADD && length(S._terms(v)) == 2 && iszero(simplify(v - u))
     end
     @test E(1 / (X^3 + 1), X).kind == SymJ.ADD            # not quadratic: partial fractions
+    # a quadratic that factors over the rationals: partial fractions, no sqrt(b^2)
+    @test !occursin("sqrt", string(E(1 / (c * X^2 + b * X), X)))
     # ExpandIntegrand[u, v, x]: v expanded on its own, each term times u
     @test length(S._terms(E(exp(X), 1 / (X^2 + 1), X))) == 2
     @test S.integrate(exp(x) / (x^2 + 1), x) !== nothing && isequal(S.integrate(1 / (x^2 + 1), x), atan(x))
