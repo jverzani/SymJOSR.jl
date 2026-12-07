@@ -633,6 +633,12 @@ end
     @test isequal(G(expand(a * (X^2 + 1)), Sym(3), X), Sym(1)) && isequal(G(X^2 + 1, X + 3, X), Sym(1))
 end
 
+@testset "a float disagreement is confirmed exactly" begin
+    X = S.X
+    @test S._exact_zero(sin(X)^2 + cos(X)^2 - 1, [X => Sym(1 // 3)])
+    @test !S._exact_zero(sin(X), [X => Sym(1 // 3)])
+end
+
 @testset "Expon, with Min" begin
     X = S.X
     c(u) = S.Ctx(Dict{Symbol,Any}(:u => u), 0)
