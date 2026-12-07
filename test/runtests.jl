@@ -623,3 +623,12 @@ end
     # a rule they let load: the substitution t = x^2 (9.3 #49)
     @test S.integrate(asec(a * x^2) / x, x) !== nothing
 end
+
+@testset "PolyGCD" begin
+    X = S.X
+    G = S.FUNCS["PolyGCD"]
+    # the factors free of x go: 3a (x + 1), not 3a x + 3a
+    @test isequal(G(expand(3a * (X + 1) * X), expand(6a * b * (X + 1)^2), X), X + 1)
+    @test isequal(G(expand((a * X + b)^2 * (X + 1)), expand(2a * (a * X + b) * (X^2 + 1)), X), a * X + b)
+    @test isequal(G(expand(a * (X^2 + 1)), Sym(3), X), Sym(1)) && isequal(G(X^2 + 1, X + 3, X), Sym(1))
+end

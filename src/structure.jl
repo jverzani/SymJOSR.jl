@@ -147,6 +147,17 @@ function _divrem(u, v, x)
 end
 FUNCS["PolynomialQuotient"] = (u, v, x) -> _divrem(u, v, x)[1]
 FUNCS["PolynomialRemainder"] = (u, v, x) -> _divrem(u, v, x)[2]
+# PolyGCD[u, v, x]: the gcd of the polynomials u and v in x, without its factors free of x
+# (RUBI: NonfreeFactors[PolynomialGCD[u, v], x]). SymJ's gcd expands the content into the
+# terms (3a x + 3a), so the gcd of the coefficients in x is divided out first.
+function _poly_gcd(u, v, x)
+    u, v, x = _s(u), _s(v), _s(x)
+    g = expand(gcd(expand(u), expand(v)))
+    has(g, x) || return SymJ.ONE
+    c = reduce(gcd, Sym.(SymJ.coefficients(SymJ.Poly(g, x))))
+    FUNCS["NonfreeFactors"](expand(g / c), x)
+end
+FUNCS["PolyGCD"] = _poly_gcd
 
 # ---- functions as values: TrigQ[F], HyperbolicQ[F] (F a head slot's binding)
 
