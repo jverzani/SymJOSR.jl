@@ -606,3 +606,22 @@ end
     @test S.ev(Any["EqQ", "F", "u"], c1) === false       # a function is not an expression
     @test S.FUNCS["EqQ"](sin(x), sin(x)) && !S.FUNCS["EqQ"](sin(x), cos(x))
 end
+
+@testset "MonomialQ, Divides, InertTrigFreeQ, PowerVariableExpn, PolynomialInQ" begin
+    X = S.X
+    F = S.FUNCS
+    @test F["MonomialQ"](X, X) && F["MonomialQ"](3X^2, X) && F["MonomialQ"](a * X^m, X) && F["MonomialQ"](Any[X, 2X^3], X)
+    @test !F["MonomialQ"](X^2 + 1, X) && !F["MonomialQ"](a, X) && !F["MonomialQ"](sin(X), X)
+    @test isequal(F["Divides"](X^2, 3X^2, X), Sym(3)) && F["Divides"](X, 2X * sin(X), X) === false
+    @test F["InertTrigFreeQ"](X^2 + exp(X)) && !F["InertTrigFreeQ"](1 + cos(X))
+    # u = f[(c x)^n] with GCD[m, n] > 1: {x^(m/g) f[(c x)^(n/g)], g, c}
+    v = F["PowerVariableExpn"](sin(X^2) / (1 + X^4), Sym(2), X)
+    @test v isa AbstractVector && isequal(v[2], Sym(2)) && isequal(v[3], Sym(1)) && iszero(simplify(v[1] - X * sin(X) / (1 + X^2)))
+    @test F["PowerVariableExpn"](sin(X), Sym(2), X) === false && F["PowerVariableExpn"](sin(X^2), Sym(1) // 2, X) === false
+    @test F["PolynomialInQ"](sin(X)^2 + 3sin(X), sin(X), X) && !F["PolynomialInQ"](sin(X)^2 + X, sin(X), X)
+    @test isequal(F["PolynomialInSubst"](sin(X)^2 + 3sin(X), sin(X), X), X^2 + 3X)
+    @test iszero(expand(F["PolynomialInSubst"]((2X + 1)^2 + 3, 2X + 1, X) - (X^2 + 3)))
+    # rules they let load: the substitutions t = x^4 and t = sin(x)
+    @test iszero(simplify(S.integrate(x^3 * sin(x^4), x) + cos(x^4) / 4))
+    @test iszero(simplify(S.integrate(sin(x)^3 * cos(x), x) - sin(x)^4 / 4))
+end

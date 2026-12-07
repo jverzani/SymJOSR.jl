@@ -327,6 +327,16 @@ FUNCS["PolynomialQ"] = FUNCS["PolyQ"]
     FUNCS["PolyQ"](u, x, Sym(1)) && !iszero(_coeffs(u, x)[2])
 @osrfunc QuadraticQ(u, x) = u isa AbstractVector ? all(v -> FUNCS["QuadraticQ"](v, x), u) :
     FUNCS["PolyQ"](u, x, Sym(2)) && !iszero(_coeffs(u, x)[3])
+# MonomialQ[u, x]: u is a*x^n with a and n free of x (RUBI's MatchQ[u, a_.*x^n_. /; FreeQ[{a, n}, x]];
+# for a list, each element is). (Missing, it kept 1.3.3 #15 and 1.4.1 #86 from loading.)
+function _monomialq(u, x)
+    v, x = _s(u), _s(x)
+    has(v, x) || return false
+    w = FUNCS["NonfreeFactors"](v, x)
+    isequal(w, x) && return true
+    w.kind == SymJ.POW && isequal(w.args[1], x) && !has(w.args[2], x)
+end
+@osrfunc MonomialQ(u, x) = u isa AbstractVector ? all(v -> _monomialq(v, x), u) : _monomialq(u, x)
 FUNCS["Expon"] = (u, x) -> (cs = _coeffs(u, x); cs === nothing ? throw(OSRError("Expon")) : Sym(length(cs) - 1))
 FUNCS["Coefficient"] = function (u, x, n = Sym(1))
     cs = _coeffs(u, x)
