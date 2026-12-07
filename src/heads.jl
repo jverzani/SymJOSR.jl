@@ -2,7 +2,8 @@
 # know gives an inert function node: the result is right, but SymJ can't evaluate or
 # differentiate it, so it can't be checked. src/specialfunctions.jl registers the ones
 # RUBI's answers use that SymJ lacks (logint, sinhint, coshint, EllipticF/E/Pi).
-# (AppellF1 and HypergeometricPFQ are still inert.)
+# (AppellF1 is SymJ's appellf1, same arguments: a, b1, b2, c, x, y. HypergeometricPFQ is
+# still inert.)
 
 const FUNCTION_NAMES = Dict{String,Symbol}(
     # RUBI writes the integrand's trig functions in lower case ("inert" trig functions
@@ -25,7 +26,7 @@ const FUNCTION_NAMES = Dict{String,Symbol}(
     "Hypergeometric2F1" => :_₂F₁, "Hypergeometric1F1" => :_₁F₁,
     "EllipticF" => :EllipticF, "EllipticE" => :EllipticE, "EllipticPi" => :EllipticPi,
     "BesselJ" => :besselj, "BesselY" => :bessely, "BesselI" => :besseli, "BesselK" => :besselk,
-    "AppellF1" => :AppellF1, "HypergeometricPFQ" => :HypergeometricPFQ,
+    "AppellF1" => :appellf1, "HypergeometricPFQ" => :HypergeometricPFQ,
 )
 
 _symfn(name::Symbol) = (as...) -> apply_function(name, Sym[Sym(a) for a in as])
