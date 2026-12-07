@@ -1,11 +1,5 @@
-# PowerVariableExpn, PolynomialInQ, PolynomialInSubst and InertTrigFreeQ, from RUBI's
+# PowerVariableExpn, PolynomialInQ and PolynomialInSubst, from RUBI's
 # IntegrationUtilityFunctions.m (RuleBasedIntegration/Rubi, MIT License).
-
-# InertTrigFreeQ[u]: u has none of sin, cos, tan, cot, sec, csc. (RUBI's inert trig
-# functions; here they are the ordinary ones: heads.jl.) Missing, it kept 4.7.5's
-# derivative-divides rules (#59–#62, #67, #69) from loading.
-_has_trig(u) = u isa Sym && ((u.kind == SymJ.FN && u.name in _TRIG) || any(_has_trig, u.args) || any(_has_trig, u.exps))
-FUNCS["InertTrigFreeQ"] = u -> !_has_trig(_s(u))
 
 # (the parts of an expression, as Mathematica's u[[i]]: _parts, _map_parts, _atomq and
 # _calculusq, in fractional.jl)

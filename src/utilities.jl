@@ -232,22 +232,6 @@ end
 # DerivativeDivides[y, u, x]: u/D[y, x] when it is free of x, else False; False when y
 # is a multiple of x, is not easy to differentiate (EasyDQ), or is a polynomial and u is
 # not one of degree one less
-# Divides[y, u, x]: u/y when it is free of x, else False (RUBI: Simplify[u/y]). The quotient
-# is first tested at numeric points (cheap), then cancelled; simplify only when the
-# numbers say it is free of x and cancel can't show it. (Missing, it kept 9.3 #63, RUBI's
-# derivative-divides substitution for u v^m (a + b y^n)^p, from loading.)
-FUNCS["Divides"] = function (y, u, x)
-    y, u, x = _s(y), _s(u), _s(x)
-    iszero(y) && return false
-    q = u / y
-    _free(q, x) && return q
-    _numerically_nonfree(q, x) && return false
-    q = cancel(q)
-    _free(q, x) && return q
-    q = SymJ.simplify(q)
-    _free(q, x) ? q : false
-end
-
 FUNCS["DerivativeDivides"] = function (y, u, x)
     y, u, x = _s(y), _s(u), _s(x)
     _free(cancel(y / x), x) && return false
