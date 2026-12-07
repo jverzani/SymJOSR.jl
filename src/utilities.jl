@@ -109,7 +109,18 @@ end
 # many special cases; this expands, and splits a rational function of x into partial
 # fractions (approximate: other forms of the terms than RUBI's).
 FUNCS["ExpandIntegrand"] = function (as...)
-    u = length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1])
+    length(as) == 3 || return _expand_integrand(_s(as[1]))
+    # ExpandIntegrand[u, v, x]: as RUBI's DistributeOverTerms, v expanded on its own and
+    # each term times u, so that v's own form is seen (log(x)/(x^2 + x + 1): the
+    # quadratic split below); when that gives no sum, the product expanded as before
+    u, v = _s(as[1]), _s(as[2])
+    w = _expand_integrand(v)
+    w.kind == SymJ.ADD && has(u, X) && return sum(u * t for t in _terms(w); init = SymJ.ZERO)
+    _expand_integrand(u * v)
+end
+function _expand_integrand(u::Sym)
+    v = _split_quadratic(u)
+    v === nothing || return v
     v = _expand_linear_product(u)
     v === nothing || return v
     _is_rational_in_x(u) && (e = expand(u); return (try apart(e, X) catch; e end))
@@ -120,6 +131,26 @@ FUNCS["ExpandIntegrand"] = function (as...)
     v = _expand_rational_factors(u)
     v === nothing ? expand(u) : v
 end
+# (d + e x)/(a + b x + c x^2), b^2 - 4 a c ≠ 0, over the roots of the quadratic, which
+# may be complex (RUBI's ExpandIntegrand for this form): with q = sqrt(b^2 - 4 a c) and
+# r = (2 c d - b e)/q, (e + r)/(b - q + 2 c x) + (e - r)/(b + q + 2 c x). So
+# exp(x)/(x^2 + 1) and log(x)/(x^2 + x + 1) become integrands with linear denominators.
+function _split_quadratic(u::Sym)
+    _is_rational_in_x(u) || return nothing
+    n, d = SymJ.numer_denom(u)
+    (has(d, X) && length(_terms(expand(d))) >= 2) || return nothing
+    cd, cn = _coeffs(d, X), _coeffs(n, X)
+    (cd === nothing || cn === nothing || length(cd) != 3 || length(cn) > 2) && return nothing
+    (any(c -> has(c, X), cd) || any(c -> has(c, X), cn)) && return nothing
+    a, b, c = cd
+    dd, e = cn[1], length(cn) == 2 ? cn[2] : SymJ.ZERO
+    disc = expand(b^2 - 4a * c)
+    (iszero(c) || iszero(disc)) && return nothing
+    q = FUNCS["Rt"](disc, 2)
+    r = (2c * dd - b * e) / q
+    (e + r) / (b - q + 2c * X) + (e - r) / (b + q + 2c * X)
+end
+
 function _expand_rational_factors(u::Sym)
     u.kind == SymJ.MUL || return nothing
     r, w = SymJ.ONE, SymJ.ONE

@@ -647,3 +647,16 @@ end
     @test isequal(E(sin(X) * (X^3 - X) / (X^2 + X)^2, X), 2sin(X) / (X + 1) - sin(X) / X)
     @test S.integrate(sin(x) / (x^3 + x^2), x) !== nothing
 end
+
+@testset "ExpandIntegrand: a quadratic denominator over its roots" begin
+    X = S.X
+    E = S.FUNCS["ExpandIntegrand"]
+    for u in (1 / (X^2 + 1), (X + 1) / (X^2 + X + 1), 3 / (X^2 - 2))
+        v = E(u, X)
+        @test v.kind == SymJ.ADD && length(S._terms(v)) == 2 && iszero(simplify(v - u))
+    end
+    @test E(1 / (X^3 + 1), X).kind == SymJ.ADD            # not quadratic: partial fractions
+    # ExpandIntegrand[u, v, x]: v expanded on its own, each term times u
+    @test length(S._terms(E(exp(X), 1 / (X^2 + 1), X))) == 2
+    @test S.integrate(exp(x) / (x^2 + 1), x) !== nothing && isequal(S.integrate(1 / (x^2 + 1), x), atan(x))
+end
