@@ -1,6 +1,7 @@
 # SymJ before Test: on Julia 1.12, with Test loaded first, compiling SymJ code (as
 # building a pattern) runs for many minutes; in this order it takes seconds
 using SymJ, SymJOSR
+using SymJ: N, lambertw          # public, not exported
 using Test
 
 const S = SymJOSR
