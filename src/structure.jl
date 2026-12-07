@@ -168,7 +168,7 @@ FUNCS["IndependentQ"] = (u, x) -> FUNCS["FreeQ"](u, x)
 # InverseFunctionFreeQ[u, x]: x is not inside an inverse function (log, inverse trig and
 # hyperbolic functions, polylog) or a ₂F₁
 const _INVERSE = (:log, :asin, :acos, :atan, :acot, :asec, :acsc, :asinh, :acosh, :atanh,
-    :acoth, :asech, :acsch, :li, :_₂F₁, :AppellF1)
+    :acoth, :asech, :acsch, :li, :_₂F₁, :appellf1)
 function _inverse_function_free(u, x)
     u isa Sym || return true
     u.kind == SymJ.FN && u.name in _INVERSE && return !has(u, x)
@@ -178,7 +178,7 @@ FUNCS["InverseFunctionFreeQ"] = (u, x) -> _inverse_function_free(_s(u), _s(x))
 # InverseFunctionQ[u]: u is a log, an inverse trig or hyperbolic function, or a polylog
 FUNCS["InverseFunctionQ"] = function (u)
     v = _s(u)
-    v.kind == SymJ.FN && v.name in _INVERSE && !(v.name in (:_₂F₁, :AppellF1))
+    v.kind == SymJ.FN && v.name in _INVERSE && !(v.name in (:_₂F₁, :appellf1))
 end
 
 # ---- KnownTrigIntegrandQ[list, u, x]: u is one of the forms of trig integrand RUBI
