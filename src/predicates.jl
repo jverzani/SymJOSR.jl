@@ -337,7 +337,17 @@ function _monomialq(u, x)
     w.kind == SymJ.POW && isequal(w.args[1], x) && !has(w.args[2], x)
 end
 @osrfunc MonomialQ(u, x) = u isa AbstractVector ? all(v -> _monomialq(v, x), u) : _monomialq(u, x)
-FUNCS["Expon"] = (u, x) -> (cs = _coeffs(u, x); cs === nothing ? throw(OSRError("Expon")) : Sym(length(cs) - 1))
+# Expon[u, x]: the degree of the polynomial u in x; Expon[u, x, Min], the lowest power of
+# x in it (Max: the degree). The With of 1.3.3 #15 (and RUBI's 1.4.1 #86) needs Min.
+FUNCS["Expon"] = function (u, x, h = nothing)
+    cs = _coeffs(u, x)
+    cs === nothing && throw(OSRError("Expon"))
+    hn = h isa FuncName ? h.name : h
+    (hn === nothing || hn == "Max") && return Sym(length(cs) - 1)
+    hn == "Min" || throw(OSRError("Expon: " * string(hn)))
+    k = findfirst(!iszero, cs)
+    Sym(k === nothing ? 0 : k - 1)
+end
 FUNCS["Coefficient"] = function (u, x, n = Sym(1))
     cs = _coeffs(u, x)
     cs === nothing && throw(OSRError("Coefficient: not a polynomial"))

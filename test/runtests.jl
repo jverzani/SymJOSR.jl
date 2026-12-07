@@ -632,3 +632,12 @@ end
     @test isequal(G(expand((a * X + b)^2 * (X + 1)), expand(2a * (a * X + b) * (X^2 + 1)), X), a * X + b)
     @test isequal(G(expand(a * (X^2 + 1)), Sym(3), X), Sym(1)) && isequal(G(X^2 + 1, X + 3, X), Sym(1))
 end
+
+@testset "Expon, with Min" begin
+    X = S.X
+    c(u) = S.Ctx(Dict{Symbol,Any}(:u => u), 0)
+    @test isequal(S.ev(Any["Expon", "u", "x"], c(X^3 + X^2)), Sym(3))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Min"], c(X^3 + X^2)), Sym(2))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Min"], c(a * X^4 + X + 1)), Sym(0))
+    @test isequal(S.ev(Any["Expon", "u", "x", "Max"], c(a * X^4 + X)), Sym(4))
+end
