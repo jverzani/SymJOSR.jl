@@ -632,3 +632,12 @@ end
     @test isequal(G(expand((a * X + b)^2 * (X + 1)), expand(2a * (a * X + b) * (X^2 + 1)), X), a * X + b)
     @test isequal(G(expand(a * (X^2 + 1)), Sym(3), X), Sym(1)) && isequal(G(X^2 + 1, X + 3, X), Sym(1))
 end
+
+@testset "ExpandIntegrand: rational factors in partial fractions" begin
+    X = S.X
+    E = S.FUNCS["ExpandIntegrand"]
+    v = E(sin(X) / (X^3 + X^2), X)
+    @test v.kind == SymJ.ADD && length(S._terms(v)) == 3 && iszero(simplify(v - sin(X) / (X^3 + X^2)))
+    @test isequal(E(sin(X) * (X^3 - X) / (X^2 + X)^2, X), 2sin(X) / (X + 1) - sin(X) / X)
+    @test S.integrate(sin(x) / (x^3 + x^2), x) !== nothing
+end
