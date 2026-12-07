@@ -112,13 +112,26 @@ FUNCS["ExpandIntegrand"] = function (as...)
     u = length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1])
     v = _expand_linear_product(u)
     v === nothing || return v
-    e = expand(u)
-    _is_rational_in_x(e) || return e
-    try
-        apart(e, X)
-    catch
-        e
+    _is_rational_in_x(u) && (e = expand(u); return (try apart(e, X) catch; e end))
+    # RUBI's ExpandExpression, before plain expansion: the rational factors in partial
+    # fractions, each term times the other factors (SmartApart[RationalFunctionFactors[u,
+    # x]] times NonrationalFunctionFactors[u, x]): sin(x)/(x^3 + x^2) is sin(x)/x^2 -
+    # sin(x)/x + sin(x)/(x + 1), each a rule's integrand
+    v = _expand_rational_factors(u)
+    v === nothing ? expand(u) : v
+end
+function _expand_rational_factors(u::Sym)
+    u.kind == SymJ.MUL || return nothing
+    r, w = SymJ.ONE, SymJ.ONE
+    for (a, k) in zip(u.args, u.exps)
+        f = a^k
+        _is_rational_in_x(f) ? (r *= f) : (w *= f)
     end
+    r *= Sym(u.num)
+    (has(r, X) && has(w, X)) || return nothing
+    v = try apart(r, X) catch; return nothing end
+    v.kind == SymJ.ADD || return nothing
+    sum(t * w for t in _terms(v); init = SymJ.ZERO)
 end
 FUNCS["ExpandToSum"] = (as...) -> expand(length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1]))
 FUNCS["ExpandTrig"] = (as...) -> expand(length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1]))

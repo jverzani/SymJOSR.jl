@@ -647,3 +647,12 @@ end
     @test isequal(S.ev(Any["Expon", "u", "x", "Min"], c(a * X^4 + X + 1)), Sym(0))
     @test isequal(S.ev(Any["Expon", "u", "x", "Max"], c(a * X^4 + X)), Sym(4))
 end
+
+@testset "ExpandIntegrand: rational factors in partial fractions" begin
+    X = S.X
+    E = S.FUNCS["ExpandIntegrand"]
+    v = E(sin(X) / (X^3 + X^2), X)
+    @test v.kind == SymJ.ADD && length(S._terms(v)) == 3 && iszero(simplify(v - sin(X) / (X^3 + X^2)))
+    @test isequal(E(sin(X) * (X^3 - X) / (X^2 + X)^2, X), 2sin(X) / (X + 1) - sin(X) / X)
+    @test S.integrate(sin(x) / (x^3 + x^2), x) !== nothing
+end
