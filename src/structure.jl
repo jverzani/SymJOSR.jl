@@ -914,9 +914,17 @@ function _pseudo_binomial_parts(u::Sym, x::Sym)
     (!_eq(a, 0) && !has(a, x)) || return nothing
     (a, SymJ.ONE, c, d, Sym(n))
 end
+# (u and v must be polynomials of the same degree n > 2 first: the parts take an nth root
+# and an expansion, and 1.1.3.3 #54 asks this of every pair of factors of an integrand,
+# almost never true: 700 µs a call, 5 s of guards on a 227-problem sample)
 FUNCS["PseudoBinomialPairQ"] = function (u, v, x)
-    p, q = _pseudo_binomial_parts(_s(u), _s(x)), _pseudo_binomial_parts(_s(v), _s(x))
-    p !== nothing && q !== nothing && all(i -> isequal(p[i], q[i]), 3:5)
+    u, v, x = _s(u), _s(v), _s(x)
+    cu = _coeffs(u, x); cu === nothing && return false
+    cv = _coeffs(v, x); cv === nothing && return false
+    (length(cu) == length(cv) && length(cu) > 3) || return false
+    p = _pseudo_binomial_parts(u, x); p === nothing && return false
+    q = _pseudo_binomial_parts(v, x)
+    q !== nothing && all(i -> isequal(p[i], q[i]), 3:5)
 end
 FUNCS["NormalizePseudoBinomial"] = (u, x) -> (p = _pseudo_binomial_parts(_s(u), _s(x));
     p === nothing ? throw(OSRError("NormalizePseudoBinomial")) : p[1] + p[2] * (p[3] + p[4] * _s(x))^p[5])

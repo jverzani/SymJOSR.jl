@@ -309,8 +309,10 @@ mutable struct CallState
     failed::Set{Sym}
     done::Dict{Sym,Sym}
     cycle_low::Int
+    coeffs::Dict{Tuple{Sym,Sym},Union{Nothing,Vector{Sym}}}   # _coeffs, remembered
 end
-CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[], Set{Sym}(), Dict{Sym,Sym}(), typemax(Int))
+CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[], Set{Sym}(), Dict{Sym,Sym}(), typemax(Int),
+    Dict{Tuple{Sym,Sym},Union{Nothing,Vector{Sym}}}())
 const _NO_CALL = CallState(nothing, nothing, Inf)
 const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
 _state() = _CALL[]

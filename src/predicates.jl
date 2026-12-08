@@ -238,8 +238,18 @@ end
 
 # ---- polynomials in x
 
-# u as a polynomial in x: its coefficients, lowest degree first, or nothing
+# u as a polynomial in x: its coefficients, lowest degree first, or nothing. Remembered
+# for the rest of an integration: the guards (PolyQ, LinearQ, Coefficient, Expon, …) ask
+# again and again about the same parts of the integrands, as each is tried against many
+# rules. 99% of the calls repeated one already made (770,000 calls, 11,000 distinct, 24 s
+# of the 53 s of guards on a 227-problem sample). The vector is shared: not modified.
 function _coeffs(u, x)
+    u, x = _s(u), _s(x)
+    st = _state()
+    st === _NO_CALL && return _coeffs_uncached(u, x)
+    get!(() -> _coeffs_uncached(u, x), st.coeffs, (u, x))
+end
+function _coeffs_uncached(u, x)
     x = _s(x)
     x.kind == SymJ.SYMBOL && !_maybe_poly(_s(u), x) && return nothing
     u = expand(_s(u))

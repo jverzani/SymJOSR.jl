@@ -778,3 +778,24 @@ end
     @test isequal(S._primitive_sum(sqrt(a) * X + sqrt(a)), sqrt(a) * X + sqrt(a))
     @test isequal(S._primitive_sum(2a * X + 2a), X + 1)
 end
+
+@testset "guards: coefficients remembered; PseudoBinomialPairQ stops early" begin
+    X = S.X
+    R = S.load_rules()
+    st = S.CallState(R, nothing, Inf)
+    u = 3X^2 + 2X + 1
+    Base.ScopedValues.with(S._CALL => st) do
+        cs = S._coeffs(u, X)
+        @test isequal(cs, Sym[1, 2, 3])
+        @test haskey(st.coeffs, (u, X))
+        @test S._coeffs(u, X) === cs                  # the same vector, not recomputed
+        @test S._coeffs(sin(X), X) === nothing && haskey(st.coeffs, (sin(X), X))
+    end
+    @test isempty(S._NO_CALL.coeffs)                  # nothing kept outside an integration
+    @test isequal(S._coeffs(u, X), Sym[1, 2, 3])
+    pq = S.FUNCS["PseudoBinomialPairQ"]
+    @test pq(expand((1 + 2X)^3 + 5), expand((1 + 2X)^3 + 7), X)
+    @test !pq(expand((1 + 2X)^3 + 5), expand((1 + 3X)^3 + 7), X)
+    @test !pq(expand((1 + 2X)^3 + 5), expand((1 + 2X)^4 + 7), X)
+    @test !pq(sin(X), expand((1 + 2X)^3 + 7), X)
+end
