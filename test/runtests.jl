@@ -107,7 +107,8 @@ end
     @test S.ev(Any["With", L("b" => 3), Any["With", L("d" => "b"), "d"]], c) == 3
     # Condition[value, test]: the rule fails when the test does not hold
     @test S.ev(Any["Condition", 1, Any["EqQ", "a", 2]], c) == 1
-    @test_throws S.RuleFails S.ev(Any["Condition", 1, Any["EqQ", "a", 3]], c)
+    @test S.ev(Any["Condition", 1, Any["EqQ", "a", 3]], c) === S.RULE_FAILED
+    @test S.ev(Any["With", L("b" => 3), Any["Condition", "b", Any["EqQ", "a", 3]]], c) === S.RULE_FAILED
     # the locals are known names in the body; a Module local without a value is not
     @test isempty(S._unknown!(Set{String}(), Any["With", L("v" => "a"), "v"], Set(["a"])))
     @test !isempty(S._unknown!(Set{String}(), Any["With", L("v" => "a"), "w"], Set(["a"])))
@@ -740,6 +741,22 @@ end
     end
     # and still applies where c is free of x: Int[x (a + b x^2 x^2)^m] by v = w = x
     u = X^3 * (1 + X^4)^2
+    r = S.integrate(u, X)
+    @test r !== nothing && S._verify(r, u)
+end
+
+@testset "a failed Condition is a value, and the rule does not apply" begin
+    X = S.X
+    R = S.load_rules()
+    r9 = only(filter(r -> occursin("9.3-", r.file) && r.id == 9, R.rules))
+    @syms a b
+    st = S._new_call(R, nothing, 60.0)
+    Base.ScopedValues.with(S._CALL => st) do
+        # 9.3 #9 (u y^m z^n with DerivativeDivides[y z, ...]) has no match here
+        @test r9.rule(sqrt(a + b*sin(X))*(a - 2b*sin(X))/sqrt(sin(X))) === nothing
+    end
+    # a With rule whose condition holds still applies (9.3 #8, u y^m with u = y')
+    u = cos(X) * sin(X)^(1//3)
     r = S.integrate(u, X)
     @test r !== nothing && S._verify(r, u)
 end

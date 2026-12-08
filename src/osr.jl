@@ -253,7 +253,12 @@ end
 # one; a nested With does that), and the body is computed with them. Condition makes the
 # rule fail when its test does not hold, so the next rule is tried.
 
-struct RuleFails <: Exception end
+# A rule's result whose condition fails (Condition[v, cond], in With, Module, …): the value
+# of the result, so that the rule does not apply (any value that is not an expression has
+# that effect). A value, not an exception: 9.3 #9 tries DerivativeDivides for every way
+# of matching its pattern, and throwing for each failure was a quarter of its time.
+struct RuleFailed end
+const RULE_FAILED = RuleFailed()
 
 # the (name, value) pairs of {v = e, …}; a local without a value, (name, nothing), only
 # in a Module
@@ -275,7 +280,9 @@ function _with(as, c::Ctx; bare::Bool = false)
     length(as) == 2 || throw(OSRError("With: arity"))
     bs = _local_bindings(as[1], bare)
     fq = _freeq_locals(as[2])
+    failed = false
     vals = map(bs) do (n, e)
+        failed && return nothing
         e === nothing && return _fresh(n)
         # c = Simplify[e] with the body's condition FreeQ[c, x]: e is first evaluated at two
         # points, and when its values differ the condition fails without simplifying.
@@ -283,11 +290,12 @@ function _with(as, c::Ctx; bare::Bool = false)
         # for one attempt on (a b + a b sin(x))/(sqrt(a + b sin(x)) sin(x)^(3/2)).)
         if n in fq && isapp(e) && head(e) == "Simplify" && length(e) == 2
             v = ev(e[2], c)
-            v isa Sym && _numerically_nonfree(v, X) && throw(RuleFails())
+            v isa Sym && _numerically_nonfree(v, X) && (failed = true; return nothing)
             return FUNCS["Simplify"](v)
         end
         ev(e, c)
     end
+    failed && return RULE_FAILED
     env = copy(c.env)
     for ((n, _), v) in zip(bs, vals)
         env[Symbol(n)] = v
@@ -346,6 +354,6 @@ end
 
 SPECIAL["Condition"] = function (as, c::Ctx)
     length(as) == 2 || throw(OSRError("Condition: arity"))
-    guards_hold(Any[as[2]], c) || throw(RuleFails())
+    guards_hold(Any[as[2]], c) || return RULE_FAILED
     ev(as[1], c)
 end
