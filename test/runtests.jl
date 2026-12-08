@@ -710,3 +710,17 @@ end
     Base.ScopedValues.with(() -> S._int(X * sin(X), 0), S._CALL => st)
     @test isempty(st.done) && !isempty(st.trace)
 end
+
+@testset "EqQ between plain slots: one slot in the pattern" begin
+    X = S.X
+    R = S.load_rules()
+    r16 = only(filter(r -> occursin("9.3-", r.file) && r.id == 16, R.rules))
+    @test S._slot_aliases(r16.pattern[2], r16.constraints) == Dict("w" => "v", "y" => "v", "z" => "v")
+    # optional or typed slots are left alone
+    @test isempty(S._slot_aliases(Any["Multiply", "u_.", "v_"], Any[Any["EqQ", "u", "v"]]))
+    @test isempty(S._slot_aliases(Any["Multiply", "m_integer", "n_"], Any[Any["EqQ", "m", "n"]]))
+    # a rule with aliases still applies, with the renamed slot bound for its result
+    u = (1 + 2sin(X))^2 * (3 - sin(X))^(1//2) * cos(X)
+    r = S.integrate(u, X)
+    @test r !== nothing && S._verify(r, u)
+end

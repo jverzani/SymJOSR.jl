@@ -104,6 +104,50 @@ function _repeated_bases(p)
     out
 end
 
+# EqQ[v, y] between two slots that the pattern binds plainly (v_, y_: not optional, not
+# typed, not heads): the pattern uses one slot for both, so the matcher only offers
+# candidates where they are the same, and v is bound to y's value for the constraints and
+# the result. 9.3 #16, u (a. + b. y)^m. (c. + d. v)^n. (e. + f. w)^p. (g. + h. z)^q. with
+# EqQ[v, y] && EqQ[w, y] && EqQ[z, y], matched any four factors (a k-factor integrand
+# gives ~k^4 candidates, all but a few rejected by the EqQ tests: 5 s for one attempt on
+# (B - A x)(b - a x)^3/(sqrt(-x) x^2 (x^2 + 1))). Values that are equal but not identical
+# in SymJ's form no longer match; EqQ itself still runs.
+# The slots renamed, as name => the name it takes (the earliest of its group).
+function _slot_aliases(p, cons)
+    plain = Dict{String,Bool}()                 # name => every occurrence is name_
+    heads = _head_slots!(Set{String}(), p)
+    walk(n) = if n isa AbstractString
+        w = wildcard(n)
+        w === nothing || (k = string(w[1]); plain[k] = get(plain, k, true) && w[2] === :blank && w[3] === nothing)
+    elseif n isa AbstractVector
+        foreach(walk, n)
+    end
+    walk(p)
+    ok(k) = get(plain, k, false) && k != "x" && !(k in heads)
+    rep = Dict{String,String}()
+    find(k) = (r = get(rep, k, k); r == k ? k : find(r))
+    for g in cons
+        (g isa AbstractVector && length(g) == 3 && g[1] == "EqQ" && g[2] isa String && g[3] isa String) || continue
+        a, b = find(g[2]), find(g[3])
+        (a != b && ok(a) && ok(b)) || continue
+        a, b = minmax(a, b)                     # a deterministic representative
+        rep[b] = a
+    end
+    Dict(k => find(k) for k in keys(rep))
+end
+_rename_slots(n::AbstractString, al) = (w = wildcard(n); w !== nothing && haskey(al, string(w[1])) ? al[string(w[1])] * "_" : n)
+_rename_slots(n::AbstractVector, al) = Any[_rename_slots(a, al) for a in n]
+_rename_slots(n, al) = n
+# the head slots of a pattern (F in F_[u])
+function _head_slots!(out, n)
+    if n isa AbstractVector && isapp(n)
+        w = head(n) isa AbstractString ? wildcard(head(n)) : nothing
+        w === nothing || push!(out, string(w[1]))
+        foreach(a -> _head_slots!(out, a), n)
+    end
+    out
+end
+
 function _mkrule(file, r)
     p = r["pattern"]
     (isapp(p) && head(p) == "Int" && length(p) == 3) || throw(OSRError("pattern is not Int[u, x]"))
@@ -111,8 +155,9 @@ function _mkrule(file, r)
     unk = _unknown!(Set{String}(), r["constraints"], slots)
     _unknown!(unk, r["result"], slots)
     isempty(unk) || return unk
-    pe = pat(p[2])
     cons, res = r["constraints"], r["result"]
+    aliases = [Symbol(k) => Symbol(v) for (k, v) in _slot_aliases(p[2], cons)]
+    pe = pat(isempty(aliases) ? p[2] : _rename_slots(p[2], Dict(string(k) => string(v) for (k, v) in aliases)))
     holder = Ref{OSRRule}()
     derived = occursin("∂", string(pe))         # Derivative[n_][f_][x_] slots
     dups = _repeated_bases(p[2])
@@ -121,6 +166,12 @@ function _mkrule(file, r)
         if derived
             d = _derived_bindings(d)
             d === nothing && return nothing
+        end
+        if !isempty(aliases)                       # v bound to y's value (_slot_aliases)
+            d = Dict{Symbol,Any}(d)
+            for (k, v) in aliases
+                d[k] = d[v]
+            end
         end
         c = Ctx(d, _state().depth)
         guards_hold(cons, c) || return nothing
