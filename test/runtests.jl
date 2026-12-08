@@ -684,3 +684,29 @@ end
     @syms y
     @test S.integrate(1 / (c * sin(y) - c), y) !== nothing
 end
+
+@testset "integrands remembered within an integration" begin
+    X = S.X
+    R = S.load_rules()
+    st = S.CallState(R, nothing, Inf)
+    Base.ScopedValues.with(S._CALL => st) do
+        @test S._has_int(S._int(X^X, 0))              # no rule integrates it
+        @test X^X in st.failed
+        r = S._int(X * sin(X), 0)
+        @test isequal(st.done[X * sin(X)], r)
+        @test isequal(S._int(X * sin(X), 0), r)
+        @test S._has_int(S._int(X^X, 0))
+    end
+    @test isempty(st.stack) && st.cycle_low == typemax(Int)
+    # a failure cut by a cycle back to an integrand above it is not remembered
+    st = S.CallState(R, nothing, Inf)
+    Base.ScopedValues.with(S._CALL => st) do
+        push!(st.stack, X^X); push!(st.keys, X^X)
+        @test_throws S.Cycle S._int(X^X, 1)
+        @test st.cycle_low == 1
+    end
+    # with a trace, answers are not reused (each step is recorded)
+    st = S.CallState(R, S.OSRRule[], Inf)
+    Base.ScopedValues.with(() -> S._int(X * sin(X), 0), S._CALL => st)
+    @test isempty(st.done) && !isempty(st.trace)
+end

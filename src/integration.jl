@@ -255,8 +255,11 @@ mutable struct CallState
     depth::Int
     stack::Vector{Sym}
     keys::Vector{Sym}
+    failed::Set{Sym}
+    done::Dict{Sym,Sym}
+    cycle_low::Int
 end
-CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[])
+CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[], Set{Sym}(), Dict{Sym,Sym}(), typemax(Int))
 const _NO_CALL = CallState(nothing, nothing, Inf)
 const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
 _state() = _CALL[]
@@ -295,6 +298,11 @@ _timedout(err) = err isa TimedOut || err isa SymJ.TimeLimitExceeded
 # ExpandIntegrand can hand an integrand back unchanged), so it fails with Cycle, and the
 # rule whose result needed it is rejected: the next rule is tried.
 struct Cycle <: Exception end
+# a cycle back to the i-th integrand on the stack
+function _cycle(st, i)
+    st.cycle_low = min(st.cycle_low, i)
+    throw(Cycle())
+end
 
 # Int[x^m (c x)^n ..., x] for a product of powers of x and of c x, at least one of each:
 # x u/(s + 1), s the sum of the exponents, or x u log(x) when s = -1 (x u is then
@@ -363,9 +371,17 @@ function _int(u::Sym, depth::Int)
     w = _monomial_int(u)
     w === nothing || return w
     st = _state()
-    any(v -> isequal(v, u), st.stack) && throw(Cycle())
+    # an integrand already tried in this integration: the same answer, or the same failure
+    u in st.failed && return _inert_int(u)
+    w = get(st.done, u, nothing)
+    w === nothing || return w
+    i = findfirst(v -> isequal(v, u), st.stack)
+    i === nothing || _cycle(st, i)
     key = _cycle_key(u)
-    !isequal(key, u) && any(v -> isequal(v, key), st.keys) && throw(Cycle())
+    if !isequal(key, u)
+        i = findfirst(v -> isequal(v, key), st.keys)
+        i === nothing || _cycle(st, i)
+    end
     R = st.rules::RuleSet
     old = st.depth
     st.depth = depth
@@ -376,6 +392,10 @@ function _int(u::Sym, depth::Int)
     v = _trig_canonical(u)
     push!(st.stack, u)
     push!(st.keys, key)
+    pos = length(st.stack)
+    low = st.cycle_low
+    st.cycle_low = typemax(Int)
+    local sub
     ix = R.index
     hm = _head_mask(u, ix.bits)
     try
@@ -386,7 +406,11 @@ function _int(u::Sym, depth::Int)
             end
             _check_deadline()                      # once per rule tried
             w = r.rule(u)
-            w === nothing || return _s(w)
+            if w !== nothing
+                w = _s(w)
+                st.trace === nothing && (st.done[u] = w)
+                return w
+            end
         end
     catch err
         (err isa GiveUp && !err.limit && !isequal(v, u) && isequal(_s(err.integrand), u)) || rethrow()
@@ -394,9 +418,22 @@ function _int(u::Sym, depth::Int)
         st.depth = old
         pop!(st.stack)
         pop!(st.keys)
+        sub = st.cycle_low                         # cycles back to u or below: internal
+        st.cycle_low = sub < pos ? min(low, sub) : low
     end
-    isequal(v, u) || return _int(v, depth + 1)
-    _inert_int(u)
+    # no rule integrates u: remembered for the rest of this integration, unless a cycle
+    # back to an integrand above u (one being integrated when u was reached) cut a branch
+    if isequal(v, u)
+        sub >= pos && push!(st.failed, u)
+        return _inert_int(u)
+    end
+    w = _int(v, depth + 1)
+    if v in st.failed
+        sub >= pos && push!(st.failed, u)
+    elseif st.trace === nothing && !_has_int(w)
+        st.done[u] = w
+    end
+    w
 end
 
 """
