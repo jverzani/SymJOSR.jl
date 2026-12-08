@@ -254,8 +254,9 @@ mutable struct CallState
     deadline::Float64
     depth::Int
     stack::Vector{Sym}
+    keys::Vector{Sym}
 end
-CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[])
+CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[])
 const _NO_CALL = CallState(nothing, nothing, Inf)
 const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
 _state() = _CALL[]
@@ -313,9 +314,11 @@ function _monomial_int(u::Sym)
     _eq(s, -1) ? u * X * log(X) : u * X / (s + 1)
 end
 
-# The stack's cycle test compares integrands up to constant factors: without the factors
-# free of x, and with each sum (also under an integer power) divided by the content of its
-# terms. 1.2.3.3 #54 went (e x^n + d)^2/D -> (expansion, 9.3 #59; the perfect square,
+# The cycle test also compares integrands up to constant factors, by a key: the integrand
+# without its factors free of x, and with each sum (also under an integer power) divided
+# by the content of its terms. An integrand whose key is on the stack is a cycle unless it
+# is its own key: taking a constant out of a sum, 1/(c sin(x) - c) -> 1/(sin(x) - 1)/c,
+# is progress (4.2.2.3 #1). 1.2.3.3 #54 went (e x^n + d)^2/D -> (expansion, 9.3 #59; the perfect square,
 # 9.3 #44) -> (2 e^2 x^n + 2 d e)^2/D -> ..., each round 4 e^2 times the last and the
 # coefficients squared, until e^2048 had SymJ factoring 600-digit integers.
 function _cycle_key(u::Sym)
@@ -360,8 +363,9 @@ function _int(u::Sym, depth::Int)
     w = _monomial_int(u)
     w === nothing || return w
     st = _state()
+    any(v -> isequal(v, u), st.stack) && throw(Cycle())
     key = _cycle_key(u)
-    any(v -> isequal(v, key), st.stack) && throw(Cycle())
+    !isequal(key, u) && any(v -> isequal(v, key), st.keys) && throw(Cycle())
     R = st.rules::RuleSet
     old = st.depth
     st.depth = depth
@@ -370,7 +374,8 @@ function _int(u::Sym, depth::Int)
     # tried only when the rules give up on u itself (9.3 #1, Unintegrable[u, x]): SymJ's
     # sin/cos forms are what many rules match (1/sin(x) as csc(x) everywhere lost 66 problems)
     v = _trig_canonical(u)
-    push!(st.stack, key)
+    push!(st.stack, u)
+    push!(st.keys, key)
     ix = R.index
     hm = _head_mask(u, ix.bits)
     try
@@ -388,6 +393,7 @@ function _int(u::Sym, depth::Int)
     finally
         st.depth = old
         pop!(st.stack)
+        pop!(st.keys)
     end
     isequal(v, u) || return _int(v, depth + 1)
     _inert_int(u)

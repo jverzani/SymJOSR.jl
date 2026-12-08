@@ -680,4 +680,7 @@ end
     @test isequal(S._cycle_key((2e^2 * X^n + 2d * e)^2 / D), S._cycle_key((e * X^n + d)^2 / D))
     @test isequal(S._cycle_key((8d * e^3 * X^n + 4e^4 * X^(2n) + 4d^2 * e^2) / D), S._cycle_key((2d * e * X^n + e^2 * X^(2n) + d^2) / D))
     @test !isequal(S._cycle_key((X + 1)^2), S._cycle_key((X + 2)^2))
+    # taking a constant out of a sum is progress, not a cycle (4.2.2.3 #1)
+    @syms y
+    @test S.integrate(1 / (c * sin(y) - c), y) !== nothing
 end
