@@ -710,3 +710,36 @@ end
     Base.ScopedValues.with(() -> S._int(X * sin(X), 0), S._CALL => st)
     @test isempty(st.done) && !isempty(st.trace)
 end
+
+@testset "EqQ between plain slots: one slot in the pattern" begin
+    X = S.X
+    R = S.load_rules()
+    r16 = only(filter(r -> occursin("9.3-", r.file) && r.id == 16, R.rules))
+    @test S._slot_aliases(r16.pattern[2], r16.constraints) == Dict("w" => "v", "y" => "v", "z" => "v")
+    # optional or typed slots are left alone
+    @test isempty(S._slot_aliases(Any["Multiply", "u_.", "v_"], Any[Any["EqQ", "u", "v"]]))
+    @test isempty(S._slot_aliases(Any["Multiply", "m_integer", "n_"], Any[Any["EqQ", "m", "n"]]))
+    # a rule with aliases still applies, with the renamed slot bound for its result
+    u = (1 + 2sin(X))^2 * (3 - sin(X))^(1//2) * cos(X)
+    r = S.integrate(u, X)
+    @test r !== nothing && S._verify(r, u)
+end
+
+@testset "With: Simplify[e] tested numerically against FreeQ first" begin
+    @test S._freeq_locals(Any["Condition", "v", Any["FreeQ", "c", "x"]]) == ["c"]
+    @test S._freeq_locals(Any["Condition", "v", Any["And", Any["FreeQ", "c", "x"], Any["NeQ", "a", 0]]]) == ["c"]
+    @test isempty(S._freeq_locals(Any["Int", "v", "x"]))
+    X = S.X
+    @syms a b
+    R = S.load_rules()
+    r26 = only(filter(r -> occursin("9.3-", r.file) && r.id == 26, R.rules))
+    st = S._new_call(R, nothing, 60.0)
+    # 9.3 #26 does not apply here; it fails on the numeric test, without Simplify
+    Base.ScopedValues.with(S._CALL => st) do
+        @test r26.rule((a*b + a*b*sin(X))/(sqrt(a + b*sin(X))*sin(X)^(3//2))) === nothing
+    end
+    # and still applies where c is free of x: Int[x (a + b x^2 x^2)^m] by v = w = x
+    u = X^3 * (1 + X^4)^2
+    r = S.integrate(u, X)
+    @test r !== nothing && S._verify(r, u)
+end
