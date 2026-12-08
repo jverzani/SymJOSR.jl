@@ -724,3 +724,22 @@ end
     r = S.integrate(u, X)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "With: Simplify[e] tested numerically against FreeQ first" begin
+    @test S._freeq_locals(Any["Condition", "v", Any["FreeQ", "c", "x"]]) == ["c"]
+    @test S._freeq_locals(Any["Condition", "v", Any["And", Any["FreeQ", "c", "x"], Any["NeQ", "a", 0]]]) == ["c"]
+    @test isempty(S._freeq_locals(Any["Int", "v", "x"]))
+    X = S.X
+    @syms a b
+    R = S.load_rules()
+    r26 = only(filter(r -> occursin("9.3-", r.file) && r.id == 26, R.rules))
+    st = S._new_call(R, nothing, 60.0)
+    # 9.3 #26 does not apply here; it fails on the numeric test, without Simplify
+    Base.ScopedValues.with(S._CALL => st) do
+        @test r26.rule((a*b + a*b*sin(X))/(sqrt(a + b*sin(X))*sin(X)^(3//2))) === nothing
+    end
+    # and still applies where c is free of x: Int[x (a + b x^2 x^2)^m] by v = w = x
+    u = X^3 * (1 + X^4)^2
+    r = S.integrate(u, X)
+    @test r !== nothing && S._verify(r, u)
+end

@@ -274,12 +274,36 @@ _fresh(n) = Sym(Symbol(n, "\$", Threads.atomic_add!(_LOCALS, 1) + 1))
 function _with(as, c::Ctx; bare::Bool = false)
     length(as) == 2 || throw(OSRError("With: arity"))
     bs = _local_bindings(as[1], bare)
-    vals = [e === nothing ? _fresh(n) : ev(e, c) for (n, e) in bs]
+    fq = _freeq_locals(as[2])
+    vals = map(bs) do (n, e)
+        e === nothing && return _fresh(n)
+        # c = Simplify[e] with the body's condition FreeQ[c, x]: e is first evaluated at two
+        # points, and when its values differ the condition fails without simplifying.
+        # (9.3 #26 simplified u/(w v' + v w') for every way of matching its pattern: 200 ms
+        # for one attempt on (a b + a b sin(x))/(sqrt(a + b sin(x)) sin(x)^(3/2)).)
+        if n in fq && isapp(e) && head(e) == "Simplify" && length(e) == 2
+            v = ev(e[2], c)
+            v isa Sym && _numerically_nonfree(v, X) && throw(RuleFails())
+            return FUNCS["Simplify"](v)
+        end
+        ev(e, c)
+    end
     env = copy(c.env)
     for ((n, _), v) in zip(bs, vals)
         env[Symbol(n)] = v
     end
     ev(as[2], Ctx(env, c.depth, c.free))
+end
+# the names n with FreeQ[n, x] a conjunct of the body's condition (Condition[v, cond])
+function _freeq_locals(body)
+    out = String[]
+    (isapp(body) && head(body) == "Condition" && length(body) == 3) || return out
+    cond = body[3]
+    conj = isapp(cond) && head(cond) == "And" ? args(cond) : Any[cond]
+    for g in conj
+        isapp(g) && head(g) == "FreeQ" && length(g) == 3 && g[2] isa AbstractString && g[3] == "x" && push!(out, g[2])
+    end
+    out
 end
 SPECIAL["With"] = _with
 SPECIAL["Module"] = (as, c) -> _with(as, c; bare = true)
