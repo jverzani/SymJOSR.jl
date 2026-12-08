@@ -760,3 +760,21 @@ end
     r = S.integrate(u, X)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "polynomials in x^k; gcd only of polynomial coefficients" begin
+    X = S.X
+    @syms f g
+    u = g^2 * X^4 + 2f * g * X^2 + f^2
+    # SymJ's Poly(u, x^2) threw for this; the coefficients come from those in x
+    @test isequal(S._coeffs(u, X^2), Sym[f^2, 2f * g, g^2])
+    @test S.FUNCS["Expon"](u, X^2) == 2
+    @test isequal(S.FUNCS["Coefficient"](u, X^2, Sym(1)), 2f * g)
+    @test S.FUNCS["QuadraticQ"](u, X^2)
+    # not polynomials in x^2: an odd power, or x in a function
+    @test S._coeffs(X^3 + X^2, X^2) === nothing
+    @test S._coeffs(sin(X) * X^2 + 1, X^2) === nothing
+    # gcd is skipped for coefficients it can't take; the sum is kept
+    @test S._gcd_ok(2a * b^2 + 3) && !S._gcd_ok(sqrt(a)) && !S._gcd_ok(sin(a)) && !S._gcd_ok(1 / a)
+    @test isequal(S._primitive_sum(sqrt(a) * X + sqrt(a)), sqrt(a) * X + sqrt(a))
+    @test isequal(S._primitive_sum(2a * X + 2a), X + 1)
+end

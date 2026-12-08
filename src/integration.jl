@@ -391,9 +391,26 @@ end
 _cycle_key_factor(a::Sym, e) = (a.kind == SymJ.ADD && _isinteger(e)) ? _primitive_sum(a)^e : a^e
 # a sum divided by the gcd of its terms' factors free of x (or itself, when that gcd
 # can't be taken)
+# c can be an argument of gcd: built from symbols and rational numbers by sums, products
+# and nonnegative integer powers. gcd throws for others ("gcd requires polynomials with
+# numeric coefficients": 680 times in 200 s of searching, ~2 ms each at the search's
+# stack depth); they are skipped first.
+function _gcd_ok(c::Sym)
+    k = c.kind
+    k == SymJ.SYMBOL && return true
+    k == SymJ.NUMBER && return _isrational(c)
+    k == SymJ.POW && return _isinteger(c.args[2]) && _rat(c.args[2]) >= 0 && _gcd_ok(c.args[1])
+    if k == SymJ.MUL
+        all(e -> _isinteger(e) && _rat(e) >= 0, c.exps) || return false
+        return all(_gcd_ok, c.args) && _isrational(Sym(c.num))
+    end
+    k == SymJ.ADD && return all(_gcd_ok, c.args) && all(x -> _isrational(Sym(x)), c.coefs) && _isrational(Sym(c.num))
+    false
+end
 function _primitive_sum(u::Sym)
     ts = _terms(u)
     cs = Sym[FUNCS["FreeFactors"](t, X) for t in ts]
+    all(_gcd_ok, cs) || return u
     g = try
         reduce(gcd, cs)
     catch err
