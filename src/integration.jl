@@ -313,6 +313,35 @@ function _monomial_int(u::Sym)
     _eq(s, -1) ? u * X * log(X) : u * X / (s + 1)
 end
 
+# The stack's cycle test compares integrands up to constant factors: without the factors
+# free of x, and with each sum (also under an integer power) divided by the content of its
+# terms. 1.2.3.3 #54 went (e x^n + d)^2/D -> (expansion, 9.3 #59; the perfect square,
+# 9.3 #44) -> (2 e^2 x^n + 2 d e)^2/D -> ..., each round 4 e^2 times the last and the
+# coefficients squared, until e^2048 had SymJ factoring 600-digit integers.
+function _cycle_key(u::Sym)
+    k = u.kind
+    if k == SymJ.MUL
+        return prod((_cycle_key_factor(a, e) for (a, e) in zip(u.args, u.exps) if has(a, X) || has(e, X)); init = SymJ.ONE)
+    end
+    k == SymJ.POW && return _cycle_key_factor(u.args[1], u.args[2])
+    k == SymJ.ADD ? _primitive_sum(u) : u
+end
+_cycle_key_factor(a::Sym, e) = (a.kind == SymJ.ADD && _isinteger(e)) ? _primitive_sum(a)^e : a^e
+# a sum divided by the gcd of its terms' factors free of x (or itself, when that gcd
+# can't be taken)
+function _primitive_sum(u::Sym)
+    ts = _terms(u)
+    cs = Sym[FUNCS["FreeFactors"](t, X) for t in ts]
+    g = try
+        reduce(gcd, cs)
+    catch err
+        err isa InterruptException && rethrow()
+        return u
+    end
+    (isone(g) || iszero(g) || has(g, X)) && return u
+    sum((FUNCS["NonfreeFactors"](t, X) * cancel(c / g) for (t, c) in zip(ts, cs)); init = SymJ.ZERO)
+end
+
 function _int(u::Sym, depth::Int)
     depth > MAXDEPTH[] && throw(GiveUp(u, true))
     _check_deadline()
@@ -331,7 +360,8 @@ function _int(u::Sym, depth::Int)
     w = _monomial_int(u)
     w === nothing || return w
     st = _state()
-    any(v -> isequal(v, u), st.stack) && throw(Cycle())
+    key = _cycle_key(u)
+    any(v -> isequal(v, key), st.stack) && throw(Cycle())
     R = st.rules::RuleSet
     old = st.depth
     st.depth = depth
@@ -340,7 +370,7 @@ function _int(u::Sym, depth::Int)
     # tried only when the rules give up on u itself (9.3 #1, Unintegrable[u, x]): SymJ's
     # sin/cos forms are what many rules match (1/sin(x) as csc(x) everywhere lost 66 problems)
     v = _trig_canonical(u)
-    push!(st.stack, u)
+    push!(st.stack, key)
     ix = R.index
     hm = _head_mask(u, ix.bits)
     try
