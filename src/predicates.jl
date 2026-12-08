@@ -244,6 +244,12 @@ function _coeffs(u, x)
     x.kind == SymJ.SYMBOL && !_maybe_poly(_s(u), x) && return nothing
     u = expand(_s(u))
     has(u, x) || return Sym[u]
+    if _power_of_symbol(x) !== nothing
+        b, k = _power_of_symbol(x)
+        _not_poly_in_power(u, x) && return nothing
+        cs = _coeffs(u, b)
+        return cs === nothing ? nothing : cs[1:k:end]
+    end
     try
         p = SymJ.Poly(u, x)
         d = SymJ.degree(p)
@@ -253,6 +259,41 @@ function _coeffs(u, x)
         nothing
     end
 end
+# A polynomial in x = b^k (b a symbol, k > 1; x^2 in the x^n rules) is one in b with
+# only powers that are multiples of k, and its coefficients are every k-th one in b.
+# SymJ's Poly(u, b^k) takes b^k literally and threw for g^2 x^4 + 2 f g x^2 + f^2 in x^2
+# ("the coefficient g^2 x^4 + f^2 depends on it"): Coefficient, PolyQ and the like were
+# wrong there, and each throw cost ~1 ms at the search's stack depth (3,800 in 200 s).
+_power_of_symbol(x::Sym) = (x.kind == SymJ.POW && x.args[1].kind == SymJ.SYMBOL && _isinteger(x.args[2]) && _rat(x.args[2]) > 1) ?
+    (x.args[1], Int(_rat(x.args[2]))) : nothing
+# x = b^k and u is not a polynomial in x: not one in b, or with a power of b that is not a
+# multiple of k
+function _not_poly_in_power(u::Sym, x::Sym)
+    b, k = _power_of_symbol(x)
+    _maybe_poly(u, b) || return true
+    for t in _terms(u)
+        e = _power_of(t, b)
+        (e === nothing || e % k != 0) && return true
+    end
+    false
+end
+# the power of the symbol b in the term t (a product of powers), or nothing
+function _power_of(t::Sym, b::Sym)
+    has(t, b) || return 0
+    isequal(t, b) && return 1
+    if t.kind == SymJ.POW
+        return isequal(t.args[1], b) && _isinteger(t.args[2]) ? _rat(t.args[2]) : nothing
+    end
+    t.kind == SymJ.MUL || return nothing
+    e = 0
+    for (a, x) in zip(t.args, t.exps)
+        has(a, b) || continue
+        (isequal(a, b) && _isinteger(x)) || return nothing
+        e += _rat(x)
+    end
+    e
+end
+
 # u could be a polynomial in x: x is not inside a function, nor raised to a power that is
 # not a nonnegative integer. A quick test before expand and Poly, which were most of the
 # time of guards on trig integrands (PolyQ, LinearQ: 500 calls, 2.7 s for one problem).
