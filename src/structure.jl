@@ -312,7 +312,72 @@ function _unify_inert_trig(u, x)
     u
 end
 
-FUNCS["DeactivateTrig"] = (u, x = X) -> _unify_inert_trig(_deactivate_trig(_s(u), _s(x)), _s(x))
+# FixInertTrigFunction, in part (RUBI's DeactivateTrig is UnifyInertTrigFunction of
+# FixInertTrigFunction of DeactivateTrigAux): an integer power of a trig function is
+# written as a power of the function its neighbours are in, so that the rules for that
+# function apply. Int[sqrt(a + a sin(x)) csc(x)] needs sin(x)^-1 for 4.1.2.1 (RUBI's
+# 4.7.1 normalization does csc^m only for m not an integer, and leaves integers to this).
+# Of RUBI's rules (IntegrationUtilityFunctions.m), in its order: the constant factor out;
+# F[v]^m (c G[w])^n alone -> H[v]^-m (c G[w])^n; a factor in the function of a power of
+# a sum kept; u F[v]^n w -> G[v]^-n FixInertTrigFunction[u w] with w a power of a sum
+# in H. (Left out: the rules for tan and cot with sums of sin and cos and for
+# a sin v + b cos v.)
+const _FIX_INERT_PAIRS = [(:csc, :sin, :sin), (:sec, :cos, :cos), (:cot, :tan, :tan), (:tan, :cot, :cot),
+    (:cos, :sec, :sec), (:sin, :csc, :csc), (:sec, :sin, :cos), (:csc, :cos, :sin), (:cos, :tan, :sec),
+    (:sin, :cot, :csc), (:sin, :sec, :csc), (:cos, :csc, :sec), (:cot, :sin, :tan), (:tan, :cos, :cot),
+    (:csc, :tan, :sin), (:sec, :cot, :cos), (:cot, :sec, :tan), (:tan, :csc, :cot)]
+const _FIX_INERT_GROUP = [(:sec, :cos, :cos), (:csc, :sin, :sin), (:sec, :cos, :sin), (:csc, :sin, :cos),
+    (:cot, :tan, :tan), (:cos, :sec, :tan), (:csc, :sin, :tan), (:tan, :cot, :cot), (:sin, :csc, :cot),
+    (:sec, :cos, :cot), (:cos, :sec, :sec), (:cot, :tan, :sec), (:csc, :sin, :sec), (:sin, :csc, :csc),
+    (:tan, :cot, :csc), (:sec, :cos, :csc)]
+# f = F(v)^n (n free of x; F a trig function): (F, v, n), else nothing
+function _trig_power(f::Sym)
+    b, n = f.kind == SymJ.POW ? (f.args[1], f.args[2]) : (f, SymJ.ONE)
+    (b.kind == SymJ.FN && b.name in _TRIG && length(b.args) == 1) ? (b.name, b.args[1], n) : nothing
+end
+# PowerOfInertTrigSumQ[w, F, x]: w = (a + b (c F[v])^n)^p, a nonzero unless p is not an
+# integer and n is not 1, or (a + b (d F[v])^p + c (d F[v])^q)^n
+function _power_of_trig_sum(w::Sym, F::Symbol, x::Sym)
+    base, p = w.kind == SymJ.POW ? (w.args[1], w.args[2]) : (w, SymJ.ONE)
+    (base.kind == SymJ.ADD && !has(p, x)) || return false
+    xs = [t for t in _terms(base) if has(t, x)]
+    (1 <= length(xs) <= 2) || return false
+    for t in xs
+        tp = _trig_power(FUNCS["NonfreeFactors"](t, x))
+        (tp !== nothing && tp[1] === F && !has(tp[3], x)) || return false
+    end
+    true
+end
+function _fix_inert_trig(u::Sym, x::Sym)
+    u.kind == SymJ.MUL || return u
+    c = FUNCS["FreeFactors"](u, x)
+    isone(c) || return c * _fix_inert_trig(FUNCS["NonfreeFactors"](u, x), x)
+    fs = _factors(u)
+    if length(fs) == 2
+        for (F, G, H) in _FIX_INERT_PAIRS, (i, j) in ((1, 2), (2, 1))
+            ti = _trig_power(fs[i]); tj = _trig_power(FUNCS["NonfreeFactors"](fs[j], x))
+            (ti !== nothing && ti[1] === F && _isinteger(ti[3]) && tj !== nothing && tj[1] === G) || continue
+            return apply_function(H, Sym[ti[2]])^(-ti[3]) * fs[j]
+        end
+    end
+    sums = [(k, f) for (k, f) in enumerate(fs) if _trig_power(f) === nothing]
+    insum(k, H) = any(((j, w),) -> j != k && _power_of_trig_sum(w, H, x), sums)
+    # a factor in the function of a power of a sum is kept
+    for (k, f) in enumerate(fs)
+        tp = _trig_power(f)
+        tp !== nothing && insum(k, tp[1]) &&
+            return f * _fix_inert_trig(prod(fs[i] for i in eachindex(fs) if i != k; init = SymJ.ONE), x)
+    end
+    for (F, G, H) in _FIX_INERT_GROUP, (k, f) in enumerate(fs)
+        tp = _trig_power(f)
+        (tp !== nothing && tp[1] === F && _isinteger(tp[3]) && insum(k, H)) || continue
+        rest = prod(fs[i] for i in eachindex(fs) if i != k; init = SymJ.ONE)
+        return apply_function(G, Sym[tp[2]])^(-tp[3]) * _fix_inert_trig(rest, x)
+    end
+    u
+end
+
+FUNCS["DeactivateTrig"] = (u, x = X) -> _unify_inert_trig(_fix_inert_trig(_deactivate_trig(_s(u), _s(x)), _s(x)), _s(x))
 # (ours: the rule from 4.1.0.1 applies only when it changes the integrand; RUBI's
 # active and inert trig functions are the same functions here)
 FUNCS["DeactivateChangesQ"] = (u, x) -> !isequal(FUNCS["DeactivateTrig"](u, x), _s(u))
