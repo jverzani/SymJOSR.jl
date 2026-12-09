@@ -799,3 +799,11 @@ end
     @test !pq(expand((1 + 2X)^3 + 5), expand((1 + 2X)^4 + 7), X)
     @test !pq(sin(X), expand((1 + 2X)^3 + 7), X)
 end
+
+@testset "_coeffs: SymJ.ispolynomial before Poly" begin
+    X = S.X
+    @syms a
+    @test isequal(S._coeffs_uncached(a * X^2 + sin(a), X), Sym[sin(a), 0, a])
+    @test S._coeffs_uncached(X^2 + sin(X), X) === nothing
+    @test S._coeffs_uncached(X^2 + 1 / (X + 1), X) === nothing
+end
