@@ -260,6 +260,8 @@ function _coeffs_uncached(u, x)
         cs = _coeffs(u, b)
         return cs === nothing ? nothing : cs[1:k:end]
     end
+    # SymJ's own test first: a Poly that fails throws, ~1 ms at the search's stack depth
+    SymJ.ispolynomial(u, x) || return nothing
     try
         p = SymJ.Poly(u, x)
         d = SymJ.degree(p)
@@ -271,8 +273,8 @@ function _coeffs_uncached(u, x)
 end
 # A polynomial in x = b^k (b a symbol, k > 1; x^2 in the x^n rules) is one in b with
 # only powers that are multiples of k, and its coefficients are every k-th one in b.
-# SymJ's Poly(u, b^k) takes b^k literally and threw for g^2 x^4 + 2 f g x^2 + f^2 in x^2
-# ("the coefficient g^2 x^4 + f^2 depends on it"): Coefficient, PolyQ and the like were
+# SymJ's Poly(u, b^k) took b^k literally until SymJ #291, and threw for g^2 x^4 + 2 f g
+# x^2 + f^2 in x^2 ("the coefficient g^2 x^4 + f^2 depends on it"): Coefficient, PolyQ and the like were
 # wrong there, and each throw cost ~1 ms at the search's stack depth (3,800 in 200 s).
 _power_of_symbol(x::Sym) = (x.kind == SymJ.POW && x.args[1].kind == SymJ.SYMBOL && _isinteger(x.args[2]) && _rat(x.args[2]) > 1) ?
     (x.args[1], Int(_rat(x.args[2]))) : nothing
