@@ -165,10 +165,6 @@ function pat(n::AbstractVector)
     # the integrand to itself.)
     h == "Multiply" && return Expr(:call, :*, (_nonzero_factor(a, x) for (a, x) in zip(args(n), as))...)
     h == "Add" && return Expr(:call, :+, as...)
-    if h == "Power" && length(as) == 2 && _slot_product(args(n)[1])
-        k = _numeric_value(args(n)[2])
-        (k === nothing || _isinteger(k)) || return Expr(:call, :^, as[1], _exponent_slot(k))
-    end
     h == "Power" && return Expr(:call, :^, as...)
     h == "Rational" && return Expr(:call, ://, as...)
     h == "Complex" && return _pat_complex(args(n))
@@ -192,32 +188,6 @@ function _pat_complex(as)
     w = ib isa AbstractString ? wildcard(ib) : nothing
     (re == 0 && w !== nothing) || throw(OSRError("pattern: unsupported Complex"))
     :($(Sym(im)) * ~(!$(w[1])))
-end
-
-# (b. sin)^(3/2) in a pattern: SymJ builds a power of a product with a slot by its own
-# arithmetic, and for an exponent other than ±1/2 multiplies it out ((~!b sin(x))^(3/2) is
-# sin(x) sqrt(sin(x) ~!b) ~!b), which matches no integrand. A slot exponent keeps the power
-# whole, so a literal exponent k that is not an integer is a slot that must equal k. (An
-# integer power of a product is distributed, as in SymJ's form of the integrands: 9.2 #4's
-# 1/(u_ v_) matches 1/(u v) as u^-1 v^-1, and with a slot exponent it didn't. 23 rules, those for
-# (a + b sin)^m (d sin)^(3/2) and the like, which RUBI's elliptic integrals of 4.1 and 4.5
-# need: 4.1.3.1 #29 matched nothing.)
-_slot_product(n) = n isa AbstractVector && isapp(n) && head(n) == "Multiply" &&
-    any(a -> a isa AbstractString && wildcard(a) !== nothing && a != "x_", args(n))
-# the value of a numeric OSR expression (3, Multiply[3, Power[2, -1]], ...), or nothing
-_numeric_json(n) = n isa Integer || (n isa AbstractVector && isapp(n) && head(n) in ("Multiply", "Power", "Add", "Rational") && all(_numeric_json, args(n)))
-function _numeric_value(n)
-    _numeric_json(n) || return nothing
-    v = try _s(ev(n, Ctx(Dict{Symbol,Any}(), 0))) catch; return nothing end
-    _isrational(v) ? v : nothing
-end
-const _EXPONENT_SLOTS = Threads.Atomic{Int}(0)
-function _exponent_slot(e)
-    k = Sym(e)
-    (k == 1//2 || k == -1//2) && return k                   # these SymJ keeps as they are
-    name = Symbol("exponent", Threads.atomic_add!(_EXPONENT_SLOTS, 1) + 1)
-    pred = v -> v isa Sym && isequal(v, k)
-    :(~$(Expr(:(::), name, pred)))
 end
 
 function _nonzero_factor(n, p)
