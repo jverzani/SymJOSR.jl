@@ -824,3 +824,32 @@ end
     @test S._coeffs_uncached(X^2 + sin(X), X) === nothing
     @test S._coeffs_uncached(X^2 + 1 / (X + 1), X) === nothing
 end
+
+@testset "patterns: a literal power of a product with a slot stays a power" begin
+    X = S.X
+    @syms a b
+    P(n) = SymJ.pattern(S.pat(n))
+    bsin = Any["Multiply", "b.", Any["sin", "x_"]]
+    # SymJ multiplies out (~!b sin(x))^(3/2); a slot exponent equal to 3/2 keeps it whole
+    @test occursin("^~exponent", string(P(Any["Power", bsin, Any["Multiply", 3, Any["Power", 2, -1]]])))
+    @test !occursin("exponent", string(P(Any["Power", bsin, 2])))                  # integers as before
+    @test !occursin("exponent", string(P(Any["Power", Any["Multiply", "u_", "v_"], -1])))
+    @test !occursin("exponent", string(P(Any["Power", bsin, Any["Multiply", -1, Any["Power", 2, -1]]])))   # ±1/2 as before
+    @test !occursin("exponent", string(P(Any["Power", bsin, "m_"])))
+    R = S.load_rules()
+    # 4.1.3.1 #29, (A + B sin)/((b sin)^(3/2) sqrt(c + d sin)), now matches (EllipticE)
+    r29 = only(filter(r -> occursin("4.1.3.1-", r.file) && r.id == 29, R.rules))
+    st = S._new_call(R, nothing, 60.0)
+    w = Base.ScopedValues.with(S._CALL => st) do
+        r29.rule((sin(X) + 1) / (sqrt(a + b * sin(X)) * sin(X)^(3//2)))
+    end
+    @test w !== nothing && occursin("EllipticE", string(w))
+    # 9.2 #4, 1/(u_ v_), still matches (7.4.1 #181)
+    u = 1 / (acoth(tanh(b * X + a))^3 * X)
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+    for u in (sqrt(a + b * sin(X)) / sin(X)^(3//2), sqrt(a + b * cos(X)) / cos(X)^(3//2))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
