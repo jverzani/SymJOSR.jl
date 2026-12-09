@@ -816,3 +816,11 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "_coeffs: SymJ.ispolynomial before Poly" begin
+    X = S.X
+    @syms a
+    @test isequal(S._coeffs_uncached(a * X^2 + sin(a), X), Sym[sin(a), 0, a])
+    @test S._coeffs_uncached(X^2 + sin(X), X) === nothing
+    @test S._coeffs_uncached(X^2 + 1 / (X + 1), X) === nothing
+end
