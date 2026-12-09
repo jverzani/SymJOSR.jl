@@ -844,6 +844,25 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
+@testset "UnifyInertTrigFunction: products with sums in cos, sec or cot" begin
+    X = S.X
+    @syms a b
+    U(u) = S._unify_inert_trig(u, X)
+    P = SymJ.PI / 2
+    # down by π/2 when a factor outside the sums is sin or csc, up otherwise
+    @test isequal(U(csc(X)^2 / (a + b * sec(X))), sec(X - P)^2 / (a - b * csc(X - P)))
+    @test isequal(U(sin(X)^2 / (a + b * cos(X))), cos(X - P)^2 / (a - b * sin(X - P)))
+    @test isequal(U(tan(X)^3 / (a + b * sec(X))), -cot(X + P)^3 / (a + b * csc(X + P)))
+    @test isequal(U(cos(X)^2 / (a + b * cot(X))), sin(X + P)^2 / (a - b * tan(X + P)))
+    # sums in sin are left
+    @test isequal(U(sec(X) / (a + b * sin(X))), sec(X) / (a + b * sin(X)))
+    # these were unevaluated before
+    for u in (csc(X)^2 / (a + b * sec(X)), sin(X)^2 / (a + b * cos(X)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "Exponent" begin
     X = S.X
     @syms a c d e f
