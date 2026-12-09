@@ -824,3 +824,22 @@ end
     @test S._coeffs_uncached(X^2 + sin(X), X) === nothing
     @test S._coeffs_uncached(X^2 + 1 / (X + 1), X) === nothing
 end
+
+@testset "DeactivateTrig: FixInertTrigFunction, in part" begin
+    X = S.X
+    @syms a b A B C
+    D(u) = S.FUNCS["DeactivateTrig"](u, X)
+    # an integer power of csc beside a power of a sum in sin is a power of sin
+    @test isequal(D(sqrt(a + a * sin(X)) * csc(X)), sqrt(a + a * sin(X)) / sin(X))
+    @test isequal(D((a + b * sin(X))^3 * csc(X)^2), (a + b * sin(X))^3 / sin(X)^2)
+    # sec beside a sum in cos: 1/cos, then cos as sin(x + π/2)
+    @test isequal(D(sqrt(a + a * cos(X)) * sec(X)), sqrt(a + a * sin(X + SymJ.PI / 2)) / sin(X + SymJ.PI / 2))
+    # a power that is not an integer is left (RUBI's 4.7.1 does those)
+    @test isequal(D(sqrt(a + b * sin(X)) * csc(X)^(1//2)), sqrt(a + b * sin(X)) * csc(X)^(1//2))
+    @test S._power_of_trig_sum(sqrt(a + b * sin(X)), :sin, X)
+    @test S._power_of_trig_sum(A + B * sin(X) + C * sin(X)^2, :sin, X)
+    @test !S._power_of_trig_sum(sin(X), :sin, X)
+    u = sqrt(a + a * cos(X)) * sec(X)
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+end
