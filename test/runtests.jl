@@ -800,6 +800,23 @@ end
     @test !pq(sin(X), expand((1 + 2X)^3 + 7), X)
 end
 
+@testset "Subst of inverse functions by x -> b x^n, n < 0 (RUBI's SubstAux)" begin
+    X = S.X
+    @syms c
+    Subst = S.FUNCS["Subst"]
+    # SubstAux: ArcSin[a x] with x -> 1/x is ArcCsc[x/a], not ArcSin[a/x] (they differ on the cut)
+    @test isequal(Subst(asin(X / c) / X, X, 1 / X), acsc(c * X) * X)
+    @test isequal(Subst(acosh(c * X^2), X, 2 / X), asech(X^2 / (4c)))
+    @test isequal(Subst(atan(X) + X, X, 1 / X), acot(X) + 1 / X)
+    # other substitutions as before
+    @test isequal(Subst(asin(X) + X, X, X + 1), asin(X + 1) + X + 1)
+    @test isequal(Subst(asin(X), X, 1 / (X + 1)), asin(1 / (X + 1)))
+    # 7.5.1 #99 (x -> 1/x into ArcCosh[x/c]) now verifies
+    u = (Sym(:a) + asech(c * X) * Sym(:b)) * (Sym(:e) * X^2 + Sym(:d)) / X^3
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+end
+
 @testset "_coeffs: SymJ.ispolynomial before Poly" begin
     X = S.X
     @syms a
