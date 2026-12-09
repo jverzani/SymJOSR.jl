@@ -843,3 +843,21 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "HypergeometricPFQ" begin
+    X = S.X
+    @syms b c
+    f = S.FUNCS["HypergeometricPFQ"](Any[Sym(1), Sym(1)], Any[Sym(3) / 2, Sym(2)], b^2 * X^2)
+    @test isequal(f, SymJ.apply_function(:HypergeometricPFQ, Sym[2, 2, 1, 1, Sym(3) / 2, 2, b^2 * X^2]))
+    # value (2F2(1, 1; 3/2, 2; z) = sum of (1)_k (1)_k / ((3/2)_k (2)_k) z^k / k!)
+    z = (0.5 * 0.75)^2
+    v = sum(k -> prod(1.0 + j for j in 0:k-1; init = 1.0)^2 / (prod(1.5 + j for j in 0:k-1; init = 1.0) *
+        prod(2.0 + j for j in 0:k-1; init = 1.0)) * z^k / factorial(big(k)), 0:30)
+    @test S._num(subs(f, b => 1//2, X => 3//4), true) ≈ Float64(v)
+    # d/dz pFq(a; b; z) = (∏a/∏b) pFq(a + 1; b + 1; z)
+    @test isequal(diff(f, X), 2 * SymJ.apply_function(:HypergeometricPFQ, Sym[2, 2, 2, 2, Sym(5) / 2, 3, b^2 * X^2]) * b^2 * X / 3)
+    # 8.1: Int[E^(c + b^2 x^2) Erf[b x]] has a 2F2 in RUBI's answer
+    u = exp(c + b^2 * X^2) * SymJ.apply_function(:erf, Sym[b * X])
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+end
