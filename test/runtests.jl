@@ -844,6 +844,21 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
+@testset "Exponent" begin
+    X = S.X
+    @syms a c d e f
+    E = S.FUNCS["Exponent"]
+    @test E(3X^2 + X + 1, X) == 2
+    @test E(sqrt(X) + X^2, X) == 2                      # not a polynomial: the largest power
+    @test E(sqrt(X) + 1, X) == 1//2
+    @test E(Sym(5), X) == 0
+    @test_throws S.OSRError E(sin(X) + X, X)
+    # 4.7.6 #85: F^(c x^2 + a) sin(e x + d), through 4.7.7 #42 and 2.3 #104
+    u = f^(c * X^2 + a) * sin(e * X + d)
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+end
+
 @testset "HypergeometricPFQ" begin
     X = S.X
     @syms b c
