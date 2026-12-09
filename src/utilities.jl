@@ -29,7 +29,38 @@ SPECIAL["IntHide"] = SPECIAL["Int"]
 FUNCS["Rule"] = (a, b) -> (_s(a) => _s(b))
 FUNCS["Subst"] = function (u, a, b = nothing)
     p = b === nothing ? a : (_s(a) => _s(b))
-    subs(_s(u), p)
+    _subst(_s(u), _s(p.first), _s(p.second))
+end
+# RUBI's SubstAux[F[a x^m], x, b x^n] (m > 0, n < 0 integers, F an inverse trig or
+# hyperbolic function): the reciprocal function, G[x^(-m n)/(a b^m)], not F[a b^m x^(m n)]
+# (ArcSin[a/x] -> ArcCsc[x/a]). The two differ on the branch cut: 7.5.1 #99 goes x -> 1/x
+# and ArcSin[1/(c x)] was wrong for 0 < c x < 1 where RUBI's ArcCsc[c x] is right.
+const _RECIPROCAL_INVERSE = Dict(:asin => :acsc, :acos => :asec, :atan => :acot, :acot => :atan,
+    :asec => :acos, :acsc => :asin, :asinh => :acsch, :acosh => :asech, :atanh => :acoth,
+    :acoth => :atanh, :asech => :acosh, :acsch => :asinh)
+function _subst(u::Sym, x::Sym, v::Sym)
+    x.kind == SymJ.SYMBOL || return subs(u, x => v)
+    mv = FUNCS["NonfreeFactors"](v, x); bv = FUNCS["FreeFactors"](v, x)
+    n = isequal(mv, x) ? SymJ.ONE : (mv.kind == SymJ.POW && isequal(mv.args[1], x) ? mv.args[2] : nothing)
+    (n !== nothing && _isinteger(n) && _rat(n) < 0) || return subs(u, x => v)
+    T = Sym(:𝓉)
+    reps = Pair{Sym,Sym}[]
+    walk(w) = begin
+        if w.kind == SymJ.FN && haskey(_RECIPROCAL_INVERSE, w.name) && length(w.args) == 1
+            z = w.args[1]
+            mz = FUNCS["NonfreeFactors"](z, x); az = FUNCS["FreeFactors"](z, x)
+            m = isequal(mz, x) ? SymJ.ONE : (mz.kind == SymJ.POW && isequal(mz.args[1], x) ? mz.args[2] : nothing)
+            if m !== nothing && _isinteger(m) && _rat(m) > 0
+                G = _RECIPROCAL_INVERSE[w.name]
+                push!(reps, w => apply_function(G, Sym[T^(-m * n) / (az * bv^m)]))
+                return
+            end
+        end
+        w.kind in (SymJ.ADD, SymJ.MUL, SymJ.POW, SymJ.FN) && foreach(walk, w.args)
+    end
+    walk(u)
+    isempty(reps) && return subs(u, x => v)
+    subs(subs(subs(u, reps...), x => v), T => x)
 end
 
 # simplification: the value is kept, the form is SymJ's (approximate)
