@@ -401,6 +401,40 @@ FUNCS["Expon"] = function (u, x, h = nothing)
     k = findfirst(!iszero, cs)
     Sym(k === nothing ? 0 : k - 1)
 end
+# Exponent[u, x] (Mathematica's): the largest power of x in u expanded; for a polynomial,
+# Expon. (Unsupported until now, it kept 2.3 #104 and #106 from loading: #104 writes
+# F^v G^w as one exponential E^(v Log[F] + w Log[G]) when that exponent has degree at most
+# 2, the step 4.7.7's F^u Sin[v]^n -> ExpandTrigToExp needs for F^(c x^2 + a) sin(e x + d).)
+function _exponent_in(t::Sym, x::Sym)
+    has(t, x) || return 0 // 1
+    isequal(t, x) && return 1 // 1
+    if t.kind == SymJ.POW
+        b, e = t.args
+        isequal(b, x) && _isrational(e) && return _rat(e)
+        _isinteger(e) && (k = _exponent_in(b, x); k !== nothing) && return k * _rat(e)
+        return nothing
+    end
+    if t.kind == SymJ.MUL
+        k = 0 // 1
+        for (a, e) in zip(t.args, t.exps)
+            has(a, x) || continue
+            _isrational(e) || return nothing
+            ka = _exponent_in(a, x); ka === nothing && return nothing
+            k += ka * _rat(e)
+        end
+        return k
+    end
+    nothing
+end
+FUNCS["Exponent"] = function (u, x)
+    u, x = _s(u), _s(x)
+    cs = _coeffs(u, x)
+    cs === nothing || return Sym(length(cs) - 1)
+    ks = [_exponent_in(t, x) for t in _terms(expand(u))]
+    any(isnothing, ks) && throw(OSRError("Exponent"))
+    Sym(maximum(ks))
+end
+
 FUNCS["Coefficient"] = function (u, x, n = Sym(1))
     cs = _coeffs(u, x)
     cs === nothing && throw(OSRError("Coefficient: not a polynomial"))
