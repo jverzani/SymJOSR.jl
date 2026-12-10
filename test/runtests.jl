@@ -1064,7 +1064,8 @@ end
     # cot(x + π/2) tan(x) is -tan(x)^2 in SimplifyIntegrand
     @test isequal(S.FUNCS["SimplifyIntegrand"](cot(X + SymJ.PI / 2) * tan(X), X), -tan(X)^2)
     # 3.5 #182 (by parts, then SimplifyIntegrand), 3.1.5 #173 (by parts, then FunctionOfLog)
-    for u in (log(cos(X)) * sec(X)^2, (a + b * log(c * X^n)) / ((d + e * log(f * X^m)) * X))
+    # 3.4 #123: x/log(c (a + b x)) after x -> x^2, a power of the log itself in powers of a + b x
+    for u in (log(cos(X)) * sec(X)^2, (a + b * log(c * X^n)) / ((d + e * log(f * X^m)) * X), X^3 / log(c * (b * X^2 + a)))
         r = S.integrate(u, X; timeout = 120)
         @test r !== nothing && S._verify(r, u)
     end

@@ -90,14 +90,24 @@ FUNCS["DeactivateTrig"] = (u, x = nothing) -> _s(u)
 FUNCS["Numerator"] = u -> numerator(_s(u))
 FUNCS["Denominator"] = u -> denominator(_s(u))
 function _simplify_integrand(u)
-    u = _unshift_trig(u)
+    w = _simplify_integrand1(u)
+    # the trig functions of v + k π/2 as functions of v, when that is simpler: otherwise
+    # DeactivateTrig's forms are kept (always unshifting made 4.2.9 #8's tan(x/2) trials
+    # of 4.7.5 #72 four times as long)
+    u2 = _unshift_trig(u)
+    isequal(u2, u) && return w
+    w2 = _simplify_integrand1(u2)
+    leafcount(w2) < leafcount(w) ? w2 : w
+end
+function _simplify_integrand1(u)
     v = cancel(u)
     w = leafcount(v) <= leafcount(u) ? v : u
     _has_sin_cos(w) ? _trig_ratios(w) : w
 end
 # Trig functions of v + k π/2 as functions of v, when v is the argument of another trig
-# function of u: DeactivateTrig writes cos(x) as sin(x + π/2), and 3.5 #41 (by parts) then
-# had cot(x + π/2) tan(x), which is -tan(x)^2, for log(cos(x)) sec(x)^2 (3.5 #182)
+# function of u and they are not in a sum: DeactivateTrig writes cos(x) as sin(x + π/2),
+# and 3.5 #41 (by parts) then had cot(x + π/2) tan(x), which is -tan(x)^2, for
+# log(cos(x)) sec(x)^2 (3.5 #182)
 const _QUARTER = Dict(:sin => (:cos, 1), :cos => (:sin, -1), :tan => (:cot, -1), :cot => (:tan, -1),
     :sec => (:csc, -1), :csc => (:sec, 1))
 function _quarter_shift(w)
@@ -126,7 +136,8 @@ function _unshift_trig(u)
                 return s * apply_function(f, Sym[v])
             end
         end
-        isempty(e.args) ? e : SymJ._rw_parts(un, e)
+        # not inside a sum: DeactivateTrig puts a + b cos(x) as a + b sin(x + π/2) on purpose
+        (isempty(e.args) || e.kind == SymJ.ADD) ? e : SymJ._rw_parts(un, e)
     end
     un(u)
 end
@@ -218,13 +229,15 @@ function _linear_parts!(out, u)
     out
 end
 function _expand_log_linear_product(u::Sym, fs)
-    i = findfirst(f -> f.kind == SymJ.POW && f.args[1].kind == SymJ.ADD && _free(f.args[2], X) &&
-                       !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0) &&
-                       any(t -> has(t, X) && !isempty(_linear_in_log!(Sym[], t)), _terms(f.args[1])), fs)
+    # (a + b log(...))^n, or log(...)^n itself (x/log(c (a + b x)), from 3.4 #123)
+    logbase(B) = B.kind == SymJ.ADD ? any(t -> has(t, X) && !isempty(_linear_in_log!(Sym[], t)), _terms(B)) :
+                 B.kind == SymJ.FN && B.name === :log && !isempty(_linear_in_log!(Sym[], B))
+    i = findfirst(f -> f.kind == SymJ.POW && _free(f.args[2], X) &&
+                       !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0) && logbase(f.args[1]), fs)
     i === nothing && return nothing
     base = fs[i].args[1]
     ls = unique(_linear_in_log!(Sym[], base))
-    (length(ls) == 1 && all(t -> !has(t, X) || !isempty(_linear_in_log!(Sym[], t)), _terms(base))) || return nothing
+    (length(ls) == 1 && (base.kind != SymJ.ADD || all(t -> !has(t, X) || !isempty(_linear_in_log!(Sym[], t)), _terms(base)))) || return nothing
     # x only in the logs' arguments, through the one linear w
     w = only(ls)
     has(subs(base, w => Sym(:𝓌)), X) && return nothing
