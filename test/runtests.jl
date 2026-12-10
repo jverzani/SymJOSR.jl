@@ -951,6 +951,41 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
+@testset "ExpandTrigExpand" begin
+    X = S.X
+    @syms c d
+    w = S.FUNCS["ExpandTrigExpand"](X, sin, X, 1, 3, X)
+    @test w.kind == SymJ.ADD && abs(S._value_at(w - X * sin(3X), X)) < 1e-12
+    w = S.FUNCS["ExpandTrigExpand"](Sym(1), cosh, 2X, 2, 2, X)
+    @test abs(S._value_at(w - cosh(4X)^2, X)) < 1e-10
+    # 4.7.3 #361 and the hyperbolic form, through 4.7.6 #25 and 6.7.6 #25
+    for u in (csc(X) * (d * X + c)^4 * sin(3X), csch(X) * (d * X + c)^2 * sinh(3X))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
+@testset "small utilities: Atan2, Divides, PerfectSquareQ, Quotient, Binomial, ..." begin
+    X = S.X
+    @syms a b c d
+    F = S.FUNCS
+    # ArcTan[x, y], in each quadrant
+    for (x0, y0) in ((2, 3), (-2, 3), (-2, -3), (2, -3))
+        @test N(F["Atan2"](Sym(x0), Sym(y0))) ≈ atan(y0, x0)
+    end
+    @test iszero(F["Atan2"](Sym(2), Sym(0)))
+    @test isequal(F["Divides"](a, a * X, X), false) && isequal(F["Divides"](X, a * X, X), a)
+    @test F["PerfectSquareQ"](Sym(9 // 4)) && !F["PerfectSquareQ"](Sym(2)) && F["PerfectSquareQ"](expand((X + a)^2))
+    @test isequal(F["Quotient"](Sym(7), Sym(2)), Sym(3)) && isequal(F["Binomial"](Sym(5), Sym(2)), Sym(10))
+    @test isequal(F["Factorial"](Sym(5)), Sym(120))
+    @test length(S.load_rules().skipped) < 60
+    # 4.7.7 #234, #244, through 4.1.5's rules for (a cos + b sin)^n
+    for u in ((a * cos(d * X + c) + b * sin(d * X + c))^(3 // 2), 1 / sqrt(2cos(d * X + c) + 3sin(d * X + c)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "PolyLog, Gamma, ExpIntegralE of integer orders: elementary, as in Mathematica" begin
     X = S.X
     @syms a z

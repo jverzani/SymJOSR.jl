@@ -170,6 +170,20 @@ _fname(f::Sym) = f.kind == SymJ.FN ? f.name : nothing
 _fname(f) = nothing
 
 const _TRIG = (:sin, :cos, :tan, :cot, :sec, :csc)
+
+# ExpandTrigExpand[u, F, v, m, n, x]: F[n v]^m written in F and its cofunction of v by the
+# multiple-angle formulas (Mathematica's TrigExpand), expanded, each term times u (4.7.6
+# and 6.7.6: (e + f x)^m sin(3 (c + d x)) csc(c + d x))
+const _TAU = SymJ.Sym(:τ)
+function _expand_trig_expand(u, F, v, m, n, x)
+    g = _fname(F)
+    g === nothing && throw(OSRError("ExpandTrigExpand: not a function"))
+    w = expand(SymJ.expand_trig(apply_function(g, Sym[_s(n) * _TAU]))^_s(m))
+    w = subs(w, _TAU => _s(v))
+    u = _s(u)
+    w.kind == SymJ.ADD ? sum(u * t for t in _terms(w); init = SymJ.ZERO) : u * w
+end
+FUNCS["ExpandTrigExpand"] = _expand_trig_expand
 const _HYPERBOLIC = (:sinh, :cosh, :tanh, :coth, :sech, :csch)
 FUNCS["TrigQ"] = u -> _fname(u) in _TRIG
 FUNCS["HyperbolicQ"] = u -> _fname(u) in _HYPERBOLIC
@@ -1080,3 +1094,48 @@ FUNCS["PolynomialDivide"] = function (args...)
     (su === nothing || sv === nothing) && throw(OSRError("PolynomialDivide"))
     subs(_polynomial_divide(su, sv, _T), _T => w)
 end
+
+# ---- small RUBI and Mathematica utilities that some rules use (the rules were skipped
+# without them)
+
+# Atan2[x, y]: Mathematica's ArcTan[x, y], the angle of the point (x, y), as 2 ArcTan[y/(
+# Sqrt[x^2 + y^2] + x)]: right off the negative x axis (4.1.5, 4.1.6: a cos + b sin =
+# Sqrt[a^2 + b^2] cos(v - ArcTan[a, b]))
+FUNCS["Atan2"] = (x, y) -> (x = _s(x); y = _s(y); iszero(y) ? (FUNCS["GtQ"](x, 0) === true ? SymJ.ZERO : throw(OSRError("Atan2 on the negative x axis"))) : 2atan(y / (sqrt(x^2 + y^2) + x)))
+FUNCS["Factor"] = u -> (u = _s(u); try factor(u) catch err; err isa InterruptException && rethrow(); _timedout(err) && rethrow(); u end)
+# Divides[y, u, x]: u/y when it is free of x, else False. RUBI simplifies u/y; here a
+# quotient that is numerically not free of x is rejected first, and the rest cancelled
+# (SymJ's simplify in every guard made some trig problems 5x slower)
+function _divides(y, u, x)
+    y, u, x = _s(y), _s(u), _s(x)
+    q = u / y
+    _free(q, x) && return q
+    _numerically_nonfree(q, x) && return false
+    q = cancel(q)
+    _free(q, x) ? q : false
+end
+FUNCS["Divides"] = _divides
+# PerfectSquareQ[u]: u is the square of a rational number or of a polynomial (its factors
+# to even powers)
+function _perfect_square(u)
+    u = _s(u)
+    if _isrational(u)
+        r = _rat(u)
+        r >= 0 || return false
+        n, d = numerator(r), denominator(r)
+        return isqrt(n)^2 == n && isqrt(d)^2 == d
+    end
+    f = try factor(u) catch; return false end
+    fs = f.kind == SymJ.MUL ? collect(zip(f.args, f.exps)) : f.kind == SymJ.POW ? [(f.args[1], f.args[2])] : return false
+    c = f.kind == SymJ.MUL ? Sym(f.num) : SymJ.ONE
+    all(((b, e),) -> _isinteger(e) && iseven(_rat(e)), fs) && _perfect_square(c)
+end
+FUNCS["PerfectSquareQ"] = _perfect_square
+FUNCS["Quotient"] = (m, n) -> (m = _s(m); n = _s(n); _isrational(m) && _isrational(n)) ? Sym(fld(_rat(m), _rat(n))) : throw(OSRError("Quotient"))
+FUNCS["Binomial"] = (n, k) -> (n = _s(n); k = _s(k); _isinteger(n) && _isinteger(k)) ? Sym(binomial(BigInt(_rat(n)), BigInt(_rat(k)))) : throw(OSRError("Binomial"))
+FUNCS["Factorial"] = n -> (n = _s(n); _isinteger(n) && _rat(n) >= 0) ? Sym(factorial(BigInt(_rat(n)))) : throw(OSRError("Factorial"))
+FUNCS["Apart"] = (u, x = X) -> (u = _s(u); try apart(u, _s(x)) catch err; err isa InterruptException && rethrow(); _timedout(err) && rethrow(); u end)
+# ExpandExpression[u, x], RationalFunctionExpand[u, x]: our ExpandIntegrand[u, x] (which
+# is RUBI's ExpandExpression in part)
+FUNCS["ExpandExpression"] = (u, x) -> _expand_integrand(_s(u))
+FUNCS["RationalFunctionExpand"] = (u, x) -> _expand_integrand(_s(u))
