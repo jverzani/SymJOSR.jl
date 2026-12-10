@@ -24,6 +24,19 @@ SPECIAL["Int"] = (as, c) -> begin
 end
 # IntHide[u, x]: Int, with its steps hidden when RUBI shows steps
 SPECIAL["IntHide"] = SPECIAL["Int"]
+# IntegralFreeQ[u]: u has no integral left. Its argument is an IntHide in 3.3 #50 (the
+# integral tried first): an Unintegrable there makes it false, where in a guard it would
+# stop the whole integration (guards_hold rethrows GiveUp).
+SPECIAL["IntegralFreeQ"] = function (as, c::Ctx)
+    length(as) == 1 || throw(OSRError("IntegralFreeQ: arity"))
+    v = try
+        ev(as[1], c)
+    catch err
+        err isa GiveUp && !err.limit && return false
+        rethrow()
+    end
+    !(v isa Sym && _has_int(v))
+end
 
 # substitution: Subst[u, x, v] and Subst[u, x -> v]
 FUNCS["Rule"] = (a, b) -> (_s(a) => _s(b))
