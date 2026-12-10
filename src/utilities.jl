@@ -520,3 +520,37 @@ FUNCS["DerivativeDivides"] = function (y, u, x)
     q = cancel(q)
     _free(q, x) ? q : false
 end
+
+# FunctionOfLog[u, x]: {f(x), a x^n, n} when u is f(log(a x^n)) (every log in u of the one
+# a x^n, x nowhere else), else False. 3.5 #44 then substitutes x -> log(a x^n):
+# Int[log(d + e log(x))/x] (by parts in 3.1.5 #51, for 3.1.5 #173).
+struct _NotLog <: Exception end
+function _function_of_log(u::Sym)
+    T = Sym(:𝓁)
+    v = Ref{Any}(nothing)
+    function rec(e)
+        (e isa Sym && has(e, X)) || return e
+        isequal(e, X) && throw(_NotLog())
+        if e.kind == SymJ.FN
+            e.name in (:Int, :D) && throw(_NotLog())
+            if e.name === :log && length(e.args) == 1
+                a = e.args[1]
+                m = FUNCS["NonfreeFactors"](a, X)
+                if isequal(m, X) || (m.kind == SymJ.POW && isequal(m.args[1], X) && !has(m.args[2], X))
+                    v[] === nothing ? (v[] = a) : (isequal(v[], a) || throw(_NotLog()))
+                    return T
+                end
+            end
+        end
+        isempty(e.args) && throw(_NotLog())
+        SymJ._rw_parts(rec, e)
+    end
+    f = try rec(u) catch err; err isa _NotLog ? (return false) : rethrow() end
+    v[] === nothing && return false
+    m = FUNCS["NonfreeFactors"](v[], X)
+    Any[subs(f, T => X), v[], isequal(m, X) ? SymJ.ONE : m.args[2]]
+end
+FUNCS["FunctionOfLog"] = (u, x) -> _function_of_log(_s(u))
+# HasLogQ[u, x]: u has a log of something in x (ours: 3.5 #44's quick test)
+_has_log(u) = u isa Sym && ((u.kind == SymJ.FN && u.name === :log && has(u, X)) || any(_has_log, u.args) || any(_has_log, u.exps))
+FUNCS["HasLogQ"] = (u, x) -> _has_log(_s(u))
