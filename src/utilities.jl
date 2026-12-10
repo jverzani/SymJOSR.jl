@@ -90,10 +90,49 @@ FUNCS["DeactivateTrig"] = (u, x = nothing) -> _s(u)
 FUNCS["Numerator"] = u -> numerator(_s(u))
 FUNCS["Denominator"] = u -> denominator(_s(u))
 function _simplify_integrand(u)
+    u = _unshift_trig(u)
     v = cancel(u)
     w = leafcount(v) <= leafcount(u) ? v : u
     _has_sin_cos(w) ? _trig_ratios(w) : w
 end
+# Trig functions of v + k π/2 as functions of v, when v is the argument of another trig
+# function of u: DeactivateTrig writes cos(x) as sin(x + π/2), and 3.5 #41 (by parts) then
+# had cot(x + π/2) tan(x), which is -tan(x)^2, for log(cos(x)) sec(x)^2 (3.5 #182)
+const _QUARTER = Dict(:sin => (:cos, 1), :cos => (:sin, -1), :tan => (:cot, -1), :cot => (:tan, -1),
+    :sec => (:csc, -1), :csc => (:sec, 1))
+function _quarter_shift(w)
+    w.kind == SymJ.ADD || return nothing
+    for t in _terms(w)
+        r = t / SymJ.PI
+        (_isrational(r) && _isinteger(2r) && !iszero(r)) || continue
+        return (w - t, Int(_rat(2r)))
+    end
+    nothing
+end
+function _unshift_trig(u)
+    (u isa Sym && _has_trig_function(u)) || return u
+    args = Set(a.args[1] for a in _trig_fns!(Sym[], u))
+    function un(e)
+        e isa Sym || return e
+        if e.kind == SymJ.FN && haskey(_QUARTER, e.name) && length(e.args) == 1
+            q = _quarter_shift(e.args[1])
+            if q !== nothing && q[1] in args
+                v, k = q
+                f, s = e.name, 1
+                for _ in 1:mod(k, 4)
+                    g, c = _QUARTER[f]
+                    f, s = g, s * c
+                end
+                return s * apply_function(f, Sym[v])
+            end
+        end
+        isempty(e.args) ? e : SymJ._rw_parts(un, e)
+    end
+    un(u)
+end
+_trig_fns!(out, u) = (u isa Sym && (u.kind == SymJ.FN && haskey(_QUARTER, u.name) && length(u.args) == 1 ? push!(out, u) :
+    (foreach(a -> _trig_fns!(out, a), u.args); foreach(a -> _trig_fns!(out, a), u.exps))); out)
+_has_trig_function(u) = !isempty(_trig_fns!(Sym[], u))
 _has_sin_cos(u) = u isa Sym && ((u.kind == SymJ.FN && (u.name === :sin || u.name === :cos)) ||
     any(_has_sin_cos, u.args) || any(_has_sin_cos, u.exps))
 
