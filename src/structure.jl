@@ -307,9 +307,83 @@ function _unify_inert_trig(u, x)
     # only cos and sec: sines; only cot: tangents. (Mixed forms such as sec^m (a + b tan)^n
     # or cot^n (a + b csc)^m have their own rules, 4.3.1.2 and 4.6.1.4, and are left as
     # they are.)
+    w = _unify_powers(u, x)
+    w === nothing || return w
     issubset(ns, (:cos, :sec)) && return _shift_cos(u, x)
     ns == Set([:cot]) && return _shift_only(u, x, (:cot,))
-    u
+    _unify_mixed(u, x, ns)
+end
+
+# The rest of RUBI's cases that apply to products: when every trig function in a sum is
+# cos or sec, or every one is cot, all the trig functions of the one argument are shifted
+# by π/2, so the sums are in sin and csc, or in tan, and the rules for those apply:
+# (g sin)^p (a + b sec)^m -> (g cos[v - π/2])^p (a - b csc[v - π/2])^m (4.5.1.3 by way of
+# its cos-csc rules), (g tan)^p (a + b sec)^m -> (-g cot[v + π/2])^p (a + b csc[v + π/2])^m.
+# The shift is down when a factor outside the sums is sin or csc, as RUBI has it (the
+# factor stays positive), and up otherwise. Sums in sin, csc or tan, or in both kinds,
+# are left as they are.
+const _SHIFT_UP = Dict(:cos => (:sin, 1), :sec => (:csc, 1), :sin => (:cos, -1), :csc => (:sec, -1),
+    :tan => (:cot, -1), :cot => (:tan, -1))
+const _SHIFT_DOWN = Dict(:cos => (:sin, -1), :sec => (:csc, -1), :sin => (:cos, 1), :csc => (:sec, 1),
+    :tan => (:cot, -1), :cot => (:tan, -1))
+function _sum_trig_names!(out, u, x, insum = false)
+    u isa Sym || return out
+    insum |= u.kind == SymJ.ADD && has(u, x)
+    insum && u.kind == SymJ.FN && u.name in _TRIG && push!(out, u.name)
+    foreach(a -> _sum_trig_names!(out, a, x, insum), u.args)
+    foreach(a -> _sum_trig_names!(out, a, x, insum), u.exps)
+    out
+end
+function _shift_trig(u, x, table)
+    u isa Sym || return u
+    if u.kind == SymJ.FN && haskey(table, u.name) && length(u.args) == 1 && _linear_in(u.args[1], x)
+        g, c = table[u.name]
+        return Sym(c) * apply_function(g, Sym[u.args[1] + (table === _SHIFT_UP ? 1 : -1) * SymJ.PI / 2])
+    end
+    isempty(u.args) && return u
+    SymJ._rw_parts(a -> _shift_trig(a, x, table), u)
+end
+# RUBI's cases for a power of one trig function in a sum, (d trig)^m (a + b (c trig)^n)^p:
+# a power of cos, cot or csc there is shifted up by π/2 with everything else (to sin, tan,
+# sec: the 4.1.9, 4.3.7 and 4.5.7 rules are written for those); a power of sin, tan or sec
+# is left as it is. Returns nothing when the sums are not of that form.
+_istrigfn(u) = u isa Sym && u.kind == SymJ.FN && u.name in _TRIG && length(u.args) == 1
+function _sum_trig_powers!(out, u, x, insum = false)
+    u isa Sym || return out
+    insum |= u.kind == SymJ.ADD && has(u, x)
+    if u.kind == SymJ.MUL
+        for (a, e) in zip(u.args, u.exps)
+            if _istrigfn(a)
+                insum && push!(out, (a.name, !isone(e)))
+                foreach(b -> _sum_trig_powers!(out, b, x, insum), a.args)
+            else
+                _sum_trig_powers!(out, a, x, insum)
+            end
+            _sum_trig_powers!(out, e, x, insum)
+        end
+    elseif u.kind == SymJ.POW && _istrigfn(u.args[1])
+        insum && push!(out, (u.args[1].name, !isone(u.args[2])))
+        foreach(b -> _sum_trig_powers!(out, b, x, insum), u.args[1].args)
+        _sum_trig_powers!(out, u.args[2], x, insum)
+    else
+        _istrigfn(u) && insum && push!(out, (u.name, false))
+        foreach(a -> _sum_trig_powers!(out, a, x, insum), u.args)
+        foreach(a -> _sum_trig_powers!(out, a, x, insum), u.exps)
+    end
+    out
+end
+function _unify_powers(u, x)
+    ps = _sum_trig_powers!(Set{Tuple{Symbol,Bool}}(), u, x)
+    (length(ps) == 1 && only(ps)[2]) || return nothing
+    length(unique(_trig_args!(Sym[], u))) == 1 || return nothing
+    only(ps)[1] in (:cos, :cot, :csc) ? _shift_trig(u, x, _SHIFT_UP) : u
+end
+function _unify_mixed(u, x, ns)
+    length(unique(_trig_args!(Sym[], u))) == 1 || return u          # one argument
+    ss = _sum_trig_names!(Set{Symbol}(), u, x)
+    (!isempty(ss) && (issubset(ss, (:cos, :sec)) || ss == Set([:cot]))) || return u
+    outside = setdiff(ns, ss)
+    _shift_trig(u, x, (:sin in outside || :csc in outside) ? _SHIFT_DOWN : _SHIFT_UP)
 end
 
 # FixInertTrigFunction, in part (RUBI's DeactivateTrig is UnifyInertTrigFunction of
