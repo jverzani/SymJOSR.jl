@@ -1009,3 +1009,23 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "TrigSimplify, InertTrigQ; 4.7.5's tan(v/2) substitution" begin
+    X = S.X
+    @syms a b
+    TS = S.FUNCS["TrigSimplify"]
+    @test isequal(TS(1 - sin(X)^2), cos(X)^2) && isequal(TS(a + cos(X)^2 + sin(X)^2), a + 1)
+    for u in (1 / (csc(X) + sin(X)), sin(X)^2 / (1 + cos(X)), cos(X) * (1 + tan(X) + sec(X))^2, (a * cos(X)^2 + b * sin(X)^2)^3)
+        w = TS(u)
+        @test !isequal(w, u) && abs(S._value_at(w - u, X)) < 1e-10
+    end
+    @test !S.FUNCS["TrigSimplifyQ"](sin(X)^2 / (a + cos(X)))
+    @test S.FUNCS["InertTrigQ"](sin) && S.FUNCS["InertTrigQ"](sin, csc) && !S.FUNCS["InertTrigQ"](sin, cos) &&
+        !S.FUNCS["InertTrigQ"](sin(X)) && !S.FUNCS["InertTrigQ"](sinh)
+    # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution)
+    for u in (1 / (csc(X) + sin(X)), cos(X)^3 / (a * sin(X) + b * tan(X)), tan(X) / (cot(X) + csc(X)),
+              sec(X)^2 / (a * cos(X) + b * sin(X)), cot(X) / (a * sin(X) + b * cos(X)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
