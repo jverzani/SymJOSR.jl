@@ -146,7 +146,10 @@ FUNCS["ExpandIntegrand"] = function (as...)
     # quadratic split below); when that gives no sum, the product expanded as before
     u, v = _s(as[1]), _s(as[2])
     w = _expand_integrand(v)
-    if w.kind != SymJ.ADD && has(u, X)
+    # over the roots of v's binomial or quadratic when u has a function of x or a power
+    # with x in the exponent (sin(c + d x), log(x), F^x): a power of a polynomial,
+    # (a + b x^4)^p, is done faster by other rules (1.2.2.3 #181)
+    if w.kind != SymJ.ADD && _transcendental_in_x(u)
         w2 = _split_roots(v)
         w2 === nothing || (w = w2)
     end
@@ -200,6 +203,10 @@ end
 # for each u/(x - r)^j, and for ExpandTrig, with x standing for a trig function; a
 # rational function alone keeps its real partial fractions.
 const _ROOTSYMS = [SymJ.Sym(Symbol("ρ", k)) for k in 1:6]
+_transcendental_in_x(u) = u isa Sym && has(u, X) &&
+    ((u.kind == SymJ.FN && u.name !== :sqrt) || (u.kind == SymJ.POW && has(u.args[2], X)) ||
+     (u.kind == SymJ.MUL && any(e -> has(e, X), u.exps)) ||
+     any(_transcendental_in_x, u.args))
 function _split_roots(v::Sym)
     _is_rational_in_x(v) || return nothing
     nu, de = SymJ.numer_denom(v)
