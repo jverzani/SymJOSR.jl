@@ -57,6 +57,8 @@ const ATOMS = Dict{String,Any}(
     "Pi" => SymJ.PI, "E" => SymJ.E, "ImaginaryI" => Sym(im), "I" => Sym(im),
     "True" => true, "False" => false, "EulerGamma" => Sym(Base.MathConstants.eulergamma),
     "Infinity" => Sym(Inf), "\$UseGamma" => false,
+    # RUBI's step display, which Block turns off around an Int (4.7.5 #72)
+    "\$ShowSteps" => false, "\$StepCounter" => nothing, "Null" => nothing,
 )
 
 isapp(n) = n isa AbstractVector && !isempty(n) && first(n) isa AbstractString
