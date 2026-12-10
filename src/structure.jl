@@ -1103,8 +1103,18 @@ end
 # Sqrt[a^2 + b^2] cos(v - ArcTan[a, b]))
 FUNCS["Atan2"] = (x, y) -> (x = _s(x); y = _s(y); iszero(y) ? (FUNCS["GtQ"](x, 0) === true ? SymJ.ZERO : throw(OSRError("Atan2 on the negative x axis"))) : 2atan(y / (sqrt(x^2 + y^2) + x)))
 FUNCS["Factor"] = u -> (u = _s(u); try factor(u) catch err; err isa InterruptException && rethrow(); _timedout(err) && rethrow(); u end)
-# Divides[y, u, x]: u/y when it is free of x, else False
-FUNCS["Divides"] = (y, u, x) -> (v = FUNCS["Simplify"](_s(u) / _s(y)); _free(v, _s(x)) ? v : false)
+# Divides[y, u, x]: u/y when it is free of x, else False. RUBI simplifies u/y; here a
+# quotient that is numerically not free of x is rejected first, and the rest cancelled
+# (SymJ's simplify in every guard made some trig problems 5x slower)
+function _divides(y, u, x)
+    y, u, x = _s(y), _s(u), _s(x)
+    q = u / y
+    _free(q, x) && return q
+    _numerically_nonfree(q, x) && return false
+    q = cancel(q)
+    _free(q, x) ? q : false
+end
+FUNCS["Divides"] = _divides
 # PerfectSquareQ[u]: u is the square of a rational number or of a polynomial (its factors
 # to even powers)
 function _perfect_square(u)
