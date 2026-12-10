@@ -1042,3 +1042,19 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "logs: IntegralFreeQ (3.3 #50), a polynomial in powers of the log's linear argument" begin
+    X = S.X
+    @syms a b c d e f g m n p q
+    # ExpandIntegrand[(f + g x) (a + b log(c (d + e x)^n))^(5/2), x]: in powers of d + e x
+    L = (a + b * log(c * (e * X + d)^n))^(5 // 2)
+    w = S.FUNCS["ExpandIntegrand"]((g * X + f) * L, X)
+    @test w.kind == SymJ.ADD && all(t -> !isequal(S.FUNCS["NonfreeFactors"](t, X) / L, X), S._terms(w))
+    @test isequal(expand(w - (g * X + f) * L), SymJ.ZERO) || abs(S._value_at(w - (g * X + f) * L, X)) < 1e-10
+    # 3.1.5 #238, 3.3 #416 (3.3 #50: log(c (d x^m)^n) as log(c d^n x^(m n))); 3.3 #118, #105
+    for u in ((a + b * log(c * (d * X^m)^n))^2 * (e * X)^q, 1 / (a + b * log(c * (d * (f * X + e)^m)^n))^(5 // 2),
+              L * (g * X + f), sqrt(a + b * log(c * (e * X + d)^n)) * (g * X + f)^2)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
