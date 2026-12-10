@@ -174,12 +174,12 @@ const _TRIG = (:sin, :cos, :tan, :cot, :sec, :csc)
 # ExpandTrigExpand[u, F, v, m, n, x]: F[n v]^m written in F and its cofunction of v by the
 # multiple-angle formulas (Mathematica's TrigExpand), expanded, each term times u (4.7.6
 # and 6.7.6: (e + f x)^m sin(3 (c + d x)) csc(c + d x))
-const _TEY = SymJ.Sym(:τ)
+const _TAU = SymJ.Sym(:τ)
 function _expand_trig_expand(u, F, v, m, n, x)
     g = _fname(F)
     g === nothing && throw(OSRError("ExpandTrigExpand: not a function"))
-    w = expand(SymJ.expand_trig(apply_function(g, Sym[_s(n) * _TEY]))^_s(m))
-    w = subs(w, _TEY => _s(v))
+    w = expand(SymJ.expand_trig(apply_function(g, Sym[_s(n) * _TAU]))^_s(m))
+    w = subs(w, _TAU => _s(v))
     u = _s(u)
     w.kind == SymJ.ADD ? sum(u * t for t in _terms(w); init = SymJ.ZERO) : u * w
 end
