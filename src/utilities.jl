@@ -137,16 +137,62 @@ function _expand_linear_product(u::Sym)
     fs = _factors(u)
     i = findfirst(f -> f.kind == SymJ.POW && FUNCS["LinearQ"](f.args[1], X) && _free(f.args[2], X) &&
                        !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0), fs)
-    i === nothing && return nothing
+    i === nothing && return _expand_log_linear_product(u, fs)
     w, n = fs[i].args
     P = prod(fs[j] for j in eachindex(fs) if j != i; init = SymJ.ONE)
+    ps = _linear_powers(P, w)
+    ps === nothing && return nothing
+    sum((ps[k+1] * w^(n + k) for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
+end
+# the polynomial P(x) as Σ p_k w^k, w = c + d x linear with c ≠ 0: [p_0, p_1, ...], or nothing
+function _linear_powers(P::Sym, w::Sym)
     (_free(P, X) || !FUNCS["PolyQ"](P, X)) && return nothing
     c, d = FUNCS["Coefficient"](w, X, Sym(0)), FUNCS["Coefficient"](w, X, Sym(1))
     iszero(c) && return nothing          # (d x)^n P(x): plain expansion does it
     y = Sym(:𝓎)
     ps = _coeffs(subs(expand(P), X => (y - c) / d), y)
     (ps === nothing || any(p -> has(p, y) || has(p, X), ps)) && return nothing
-    sum((ps[k+1] * w^(n + k) for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
+    ps
+end
+# RUBI's ExpandIntegrand[u (a + b Log[c (d (e + f x)^p)^q])^n, x], u a polynomial:
+# ExpandLinearProduct, u in powers of e + f x, each term with the power of the sum, so
+# that x (a + b log(c (d + e x)^n))^(5/2) is (d + e x)/e (...)^(5/2) - d/e (...)^(5/2) and
+# each has its rule (3.3 #13, then the substitution x -> d + e x).
+function _linear_in_log!(out, u)
+    u isa Sym || return out
+    if u.kind == SymJ.FN && u.name === :log && length(u.args) == 1
+        _linear_parts!(out, u.args[1])
+    else
+        foreach(a -> _linear_in_log!(out, a), u.args)
+        foreach(a -> _linear_in_log!(out, a), u.exps)
+    end
+    out
+end
+function _linear_parts!(out, u)
+    u isa Sym && has(u, X) || return out
+    if FUNCS["LinearQ"](u, X)
+        push!(out, u)
+    else
+        foreach(a -> _linear_parts!(out, a), u.args)
+        foreach(e -> has(e, X) && push!(out, e), u.exps)    # x in an exponent: not of this form
+    end
+    out
+end
+function _expand_log_linear_product(u::Sym, fs)
+    i = findfirst(f -> f.kind == SymJ.POW && f.args[1].kind == SymJ.ADD && _free(f.args[2], X) &&
+                       !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0) &&
+                       any(t -> has(t, X) && !isempty(_linear_in_log!(Sym[], t)), _terms(f.args[1])), fs)
+    i === nothing && return nothing
+    base = fs[i].args[1]
+    ls = unique(_linear_in_log!(Sym[], base))
+    (length(ls) == 1 && all(t -> !has(t, X) || !isempty(_linear_in_log!(Sym[], t)), _terms(base))) || return nothing
+    # x only in the logs' arguments, through the one linear w
+    w = only(ls)
+    has(subs(base, w => Sym(:𝓌)), X) && return nothing
+    P = prod(fs[j] for j in eachindex(fs) if j != i; init = SymJ.ONE)
+    ps = _linear_powers(P, w)
+    (ps === nothing || length(ps) < 2) && return nothing
+    sum((ps[k+1] * w^k * fs[i] for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
 end
 
 # ExpandIntegrand[u, x], ExpandIntegrand[u, v, x]: a sum of simpler terms. RUBI's has
