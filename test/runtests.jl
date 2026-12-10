@@ -844,7 +844,7 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
-@testset "UnifyInertTrigFunction: products with sums in cos, sec or cot" begin
+@testset "UnifyInertTrigFunction: products, and powers in sums" begin
     X = S.X
     @syms a b
     U(u) = S._unify_inert_trig(u, X)
@@ -856,8 +856,12 @@ end
     @test isequal(U(cos(X)^2 / (a + b * cot(X))), sin(X + P)^2 / (a - b * tan(X + P)))
     # sums in sin are left
     @test isequal(U(sec(X) / (a + b * sin(X))), sec(X) / (a + b * sin(X)))
+    # a power of csc in a sum: up, to sec; a power of sec in a sum is left
+    @test isequal(U(sqrt(a + b * csc(X)^2)), sqrt(a + b * sec(X + P)^2))
+    @test isequal(U(cos(X) * sqrt(a + b * csc(X)^2)), sin(X + P) * sqrt(a + b * sec(X + P)^2))
+    @test isequal(U(sqrt(a + b * sec(X)^2)), sqrt(a + b * sec(X)^2))
     # these were unevaluated before
-    for u in (csc(X)^2 / (a + b * sec(X)), sin(X)^2 / (a + b * cos(X)))
+    for u in (csc(X)^2 / (a + b * sec(X)), sin(X)^2 / (a + b * cos(X)), sqrt(a + b * csc(X)^2))
         r = S.integrate(u, X; timeout = 60)
         @test r !== nothing && S._verify(r, u)
     end
