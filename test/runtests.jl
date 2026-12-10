@@ -926,7 +926,7 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
-@testset "PolyLog of an integer order <= 1, Gamma of a positive integer: elementary" begin
+@testset "PolyLog, Gamma, ExpIntegralE of integer orders: elementary, as in Mathematica" begin
     X = S.X
     @syms a z
     PL = S.FUNCS["PolyLog"]
@@ -937,6 +937,9 @@ end
     G = S.FUNCS["Gamma"]
     @test isequal(G(1, z), exp(-z)) && abs(S._value_at(G(3, z) - 2exp(-z) * (1 + z + z^2 / 2), z)) < 1e-12
     @test isequal(G(0, z), SymJ.apply_function(:gamma, Sym[0, z]))
+    EE = S.FUNCS["ExpIntegralE"]
+    @test abs(S._value_at(EE(-1, z) - exp(-z) * (1 + z) / z^2, z)) < 1e-12
+    @test isequal(EE(1, z), SymJ.apply_function(:expint, Sym[1, z]))
     # 8.6 #13: Int[Gamma[1, a x]/x] is ExpIntegralEi[-a x]
     u = G(1, a * X) / X
     r = S.integrate(u, X; timeout = 60)

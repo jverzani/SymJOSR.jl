@@ -82,3 +82,11 @@ function _gamma(as...)
     factorial(big(k - 1)) * exp(-z) * sum(z^i / factorial(big(i)) for i in 0:k-1)
 end
 FUNCS["Gamma"] = _gamma
+# ExpIntegralE[-n, z], n >= 0 an integer, likewise: Gamma[n + 1, z]/z^(n + 1)
+function _expint(n, z)
+    n, z = _sym(n), _sym(z)
+    (_isinteger(n) && -20 <= _rat(n) <= 0) || return apply_function(:expint, Sym[n, z])
+    k = -Int(_rat(n))
+    _gamma(Sym(k + 1), z) / z^(k + 1)
+end
+FUNCS["ExpIntegralE"] = _expint
