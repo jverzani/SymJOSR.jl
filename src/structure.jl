@@ -307,6 +307,8 @@ function _unify_inert_trig(u, x)
     # only cos and sec: sines; only cot: tangents. (Mixed forms such as sec^m (a + b tan)^n
     # or cot^n (a + b csc)^m have their own rules, 4.3.1.2 and 4.6.1.4, and are left as
     # they are.)
+    w = _unify_powers(u, x)
+    w === nothing || return w
     issubset(ns, (:cos, :sec)) && return _shift_cos(u, x)
     ns == Set([:cot]) && return _shift_only(u, x, (:cot,))
     _unify_mixed(u, x, ns)
@@ -340,6 +342,41 @@ function _shift_trig(u, x, table)
     end
     isempty(u.args) && return u
     SymJ._rw_parts(a -> _shift_trig(a, x, table), u)
+end
+# RUBI's cases for a power of one trig function in a sum, (d trig)^m (a + b (c trig)^n)^p:
+# a power of cos, cot or csc there is shifted up by π/2 with everything else (to sin, tan,
+# sec: the 4.1.9, 4.3.7 and 4.5.7 rules are written for those); a power of sin, tan or sec
+# is left as it is. Returns nothing when the sums are not of that form.
+_istrigfn(u) = u isa Sym && u.kind == SymJ.FN && u.name in _TRIG && length(u.args) == 1
+function _sum_trig_powers!(out, u, x, insum = false)
+    u isa Sym || return out
+    insum |= u.kind == SymJ.ADD && has(u, x)
+    if u.kind == SymJ.MUL
+        for (a, e) in zip(u.args, u.exps)
+            if _istrigfn(a)
+                insum && push!(out, (a.name, !isone(e)))
+                foreach(b -> _sum_trig_powers!(out, b, x, insum), a.args)
+            else
+                _sum_trig_powers!(out, a, x, insum)
+            end
+            _sum_trig_powers!(out, e, x, insum)
+        end
+    elseif u.kind == SymJ.POW && _istrigfn(u.args[1])
+        insum && push!(out, (u.args[1].name, !isone(u.args[2])))
+        foreach(b -> _sum_trig_powers!(out, b, x, insum), u.args[1].args)
+        _sum_trig_powers!(out, u.args[2], x, insum)
+    else
+        _istrigfn(u) && insum && push!(out, (u.name, false))
+        foreach(a -> _sum_trig_powers!(out, a, x, insum), u.args)
+        foreach(a -> _sum_trig_powers!(out, a, x, insum), u.exps)
+    end
+    out
+end
+function _unify_powers(u, x)
+    ps = _sum_trig_powers!(Set{Tuple{Symbol,Bool}}(), u, x)
+    (length(ps) == 1 && only(ps)[2]) || return nothing
+    length(unique(_trig_args!(Sym[], u))) == 1 || return nothing
+    only(ps)[1] in (:cos, :cot, :csc) ? _shift_trig(u, x, _SHIFT_UP) : u
 end
 function _unify_mixed(u, x, ns)
     length(unique(_trig_args!(Sym[], u))) == 1 || return u          # one argument
