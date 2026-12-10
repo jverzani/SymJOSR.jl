@@ -673,6 +673,31 @@ end
     @test S.integrate(exp(x) / (x^2 + 1), x) !== nothing && isequal(S.integrate(1 / (x^2 + 1), x), atan(x))
 end
 
+@testset "ExpandIntegrand, ExpandTrig: over the roots of a binomial or quadratic" begin
+    X = S.X
+    @syms a b c d
+    E = S.FUNCS["ExpandIntegrand"]
+    # a term for each root (and power); equal to the original numerically
+    for (v, k) in (((a + b * X^2)^-2, 2), (X / (a + b * X^3), 3), (X^2 / (a + b * X^3)^2, 3))
+        w = E(sin(X), v, X)
+        @test length(S._terms(w)) >= k
+        @test abs(S._value_at(w - sin(X) * v, X)) < 1e-10
+    end
+    # a rational function alone keeps its real partial fractions
+    @test !occursin("ρ", string(E((a + b * X^2)^-2, X))) && S._split_roots(1 / (a + b * X)) === nothing
+    # ExpandTrig: in the trig function, over the roots of the quadratic
+    v = sin(X)^2 / (a + b * sin(X) + c * sin(X)^2)
+    w = S.FUNCS["ExpandTrig"](v, X)
+    @test length(S._terms(w)) == 3 && abs(S._value_at(w - v, X)) < 1e-10
+    @test isequal(S.FUNCS["ExpandTrig"](sin(X) * (a + b * sin(X)), X), expand(sin(X) * (a + b * sin(X))))
+    # 4.1.11 #74, 4.1.11 #105, 6.2.2 #74, 4.1.9 #4, 4.1.9 #7: unevaluated before
+    for u in (sin(d * X + c) * X / (a + b * X^2)^3, sin(d * X + c) / (a + b * X^3)^2, cosh(d * X + c) * X / (a + b * X^2)^3,
+              sin(X) / (a + b * sin(X) + c * sin(X)^2), csc(X)^2 / (a + b * sin(X) + c * sin(X)^2))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "cycles up to constant factors" begin
     X = S.X
     @syms e n
