@@ -110,3 +110,7 @@ function _trig_simplify(u)
 end
 FUNCS["TrigSimplify"] = u -> _trig_simplify(_s(u))
 FUNCS["TrigSimplifyQ"] = u -> (v = _s(u); !isequal(_trig_simplify(v), v))
+
+# CalculusFreeQ[u, x]: u has no integral left (4.7.5 #72 keeps its tan(v/2) substitution
+# only when the integral it gives is done)
+FUNCS["CalculusFreeQ"] = (u, x = nothing) -> !(u isa Sym && _has_int(u))
