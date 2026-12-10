@@ -312,9 +312,10 @@ mutable struct CallState
     done::Dict{Sym,Sym}
     cycle_low::Int
     coeffs::Dict{Tuple{Sym,Sym},Union{Nothing,Vector{Sym}}}   # _coeffs, remembered
+    block_left::Float64             # seconds left for trial integrals (Block, 4.7.5 #72)
 end
 CallState(rules, trace, deadline) = CallState(rules, trace, deadline, 0, Sym[], Sym[], Set{Sym}(), Dict{Sym,Sym}(), typemax(Int),
-    Dict{Tuple{Sym,Sym},Union{Nothing,Vector{Sym}}}())
+    Dict{Tuple{Sym,Sym},Union{Nothing,Vector{Sym}}}(), BLOCK_TIME[])
 const _NO_CALL = CallState(nothing, nothing, Inf)
 const _CALL = Base.ScopedValues.ScopedValue{CallState}(_NO_CALL)
 _state() = _CALL[]

@@ -1025,7 +1025,7 @@ end
     @test S.FUNCS["InertTrigQ"](sin) && S.FUNCS["InertTrigQ"](sin, csc) && !S.FUNCS["InertTrigQ"](sin, cos) &&
         !S.FUNCS["InertTrigQ"](sin(X)) && !S.FUNCS["InertTrigQ"](sinh)
     # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution). (Its
-    # trial in Block has BLOCK_TIME seconds, and the first calls include compiling.)
+    # trials in Block have BLOCK_TIME seconds, and the first calls include compiling.)
     S.BLOCK_TIME[] = 60
     for u in (1 / (csc(X) + sin(X)), cos(X)^3 / (a * sin(X) + b * tan(X)), tan(X) / (cot(X) + csc(X)),
               sec(X)^2 / (a * cos(X) + b * sin(X)), cot(X) / (a * sin(X) + b * cos(X)))
