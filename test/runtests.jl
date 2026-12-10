@@ -1022,10 +1022,21 @@ end
     @test !S.FUNCS["TrigSimplifyQ"](sin(X)^2 / (a + cos(X)))
     @test S.FUNCS["InertTrigQ"](sin) && S.FUNCS["InertTrigQ"](sin, csc) && !S.FUNCS["InertTrigQ"](sin, cos) &&
         !S.FUNCS["InertTrigQ"](sin(X)) && !S.FUNCS["InertTrigQ"](sinh)
-    # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution)
+    # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution). (Its
+    # trial in Block has BLOCK_TIME seconds, and the first calls include compiling.)
+    S.BLOCK_TIME[] = 60
     for u in (1 / (csc(X) + sin(X)), cos(X)^3 / (a * sin(X) + b * tan(X)), tan(X) / (cot(X) + csc(X)),
               sec(X)^2 / (a * cos(X) + b * sin(X)), cot(X) / (a * sin(X) + b * cos(X)))
         r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+    S.BLOCK_TIME[] = 5
+    # #72 left to the rules after it: a fractional power (4.2.1.2 #58), and, after its time
+    # in Block, complex coefficients (6.4.7 #50)
+    @syms c d e
+    @test !S.FUNCS["RationalFunctionOfTrigQ"](sqrt(e * sin(d * X + c)) * sin(d * X + c)^5 / (a + b * cos(d * X + c)), X)
+    for u in (sqrt(e * sin(d * X + c)) * sin(d * X + c)^5 / (a + b * cos(d * X + c)), 1 / (coth(X)^3 + 1))
+        r = S.integrate(u, X; timeout = 120)
         @test r !== nothing && S._verify(r, u)
     end
 end

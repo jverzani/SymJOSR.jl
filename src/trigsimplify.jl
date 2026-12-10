@@ -114,3 +114,46 @@ FUNCS["TrigSimplifyQ"] = u -> (v = _s(u); !isequal(_trig_simplify(v), v))
 # CalculusFreeQ[u, x]: u has no integral left (4.7.5 #72 keeps its tan(v/2) substitution
 # only when the integral it gives is done)
 FUNCS["CalculusFreeQ"] = (u, x = nothing) -> !(u isa Sym && _has_int(u))
+
+# 4.7.5 #72, RUBI's last rule for a function of trig functions, substitutes x -> tan(v/2)
+# and integrates the result to see whether that works. It is only tried here for a
+# rational function of the trig functions: with a fractional power, sqrt(e sin(x)) sin(x)^5/
+# (a + b cos(x)) (4.2.1.2 #58), the substitution gives an algebraic integrand whose
+# integration took the whole time limit, where the 9.3 rules that come after integrate it
+# in 0.3 s. (With only the time allowed by Block below, seven such problems still timed
+# out, each trying the rule for several of its sub-integrals.)
+_trig_rational(u, x) = !(u isa Sym) || !has(u, x) ||
+    (u.kind == SymJ.POW ? _isinteger(u.args[2]) && _trig_rational(u.args[1], x) :
+     u.kind == SymJ.MUL ? all(e -> _isinteger(e), (e for (a, e) in zip(u.args, u.exps) if has(a, x))) &&
+        all(a -> _trig_rational(a, x), u.args) :
+     u.kind == SymJ.FN ? u.name in _TRIG :
+     all(a -> _trig_rational(a, x), u.args))
+FUNCS["RationalFunctionOfTrigQ"] = (u, x) -> _trig_rational(_s(u), _s(x))
+# extra guards for rules as OSR has them, (file, id) => constraints, put first
+const HOST_GUARDS = Dict{Tuple{String,Int},Vector{Any}}(
+    ("4-trig/4.7-miscellaneous/4.7.5-Inert-trig-functions.json", 72) => Any[Any["RationalFunctionOfTrigQ", "u", "x"]],
+)
+
+# Block[{$ShowSteps = False, …}, body]: the body (its bindings only turn off step display).
+# RUBI uses it in 4.7.5 #72 alone, to try the integral the substitution gives; here that
+# trial has BLOCK_TIME seconds, and the rule fails when it takes longer (the rules after
+# it are tried). 1/(i tan(x)^3 + 1), from 1/(coth(x)^3 + 1) (6.4.7 #50), gives a rational
+# function with complex coefficients that took the whole time limit; the hyperbolic rules
+# after it take 0.3 s. Integrands that were cut off are not remembered as failures.
+const BLOCK_TIME = Ref(5.0)
+SPECIAL["Block"] = function (as, c::Ctx)
+    length(as) == 2 || throw(OSRError("Block: arity"))
+    st = _state()
+    st.rules === nothing && return ev(as[2], c)
+    old, failed = st.deadline, copy(st.failed)
+    st.deadline = min(old, time() + BLOCK_TIME[])
+    try
+        SymJ.with_time_limit(() -> ev(as[2], c), BLOCK_TIME[])
+    catch err
+        (_timedout(err) && time() < old) || rethrow()
+        st.failed = failed
+        throw(GiveUp(nothing))
+    finally
+        st.deadline = old
+    end
+end

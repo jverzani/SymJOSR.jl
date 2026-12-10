@@ -262,6 +262,8 @@ function load_rules(; files = nothing, reload::Bool = false)
                       [r for r in extra if get(r, "at", "start") == "end"])
         end
         for r in rs
+            g = get(HOST_GUARDS, (f, r["id"]), nothing)
+            g === nothing || (r = merge(Dict{String,Any}(r), Dict{String,Any}("constraints" => vcat(g, r["constraints"]))))
             x = try
                 _mkrule(f, r)
             catch err

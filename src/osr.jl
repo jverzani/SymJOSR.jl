@@ -317,8 +317,6 @@ function _freeq_locals(body)
 end
 SPECIAL["With"] = _with
 SPECIAL["Module"] = (as, c) -> _with(as, c; bare = true)
-# Block[{$ShowSteps = False, …}, body]: the body (its bindings only turn off step display)
-SPECIAL["Block"] = (as, c) -> (length(as) == 2 || throw(OSRError("Block: arity")); ev(as[2], c))
 
 # in a Module's body: u = e; …; v (a local set, then the value of the last expression)
 SPECIAL["Set"] = function (as, c::Ctx)
