@@ -673,6 +673,25 @@ end
     @test S.integrate(exp(x) / (x^2 + 1), x) !== nothing && isequal(S.integrate(1 / (x^2 + 1), x), atan(x))
 end
 
+@testset "ExpandIntegrand: x^m (a + b x^n)^p over the roots of a + b x^n" begin
+    X = S.X
+    @syms a b c d
+    E = S.FUNCS["ExpandIntegrand"]
+    # a term for each root (and power); equal to the original numerically
+    for (v, k) in (((a + b * X^2)^-2, 2), (X / (a + b * X^3), 3), (X^2 / (a + b * X^3)^2, 3))
+        w = E(sin(X), v, X)
+        @test length(S._terms(w)) >= k
+        @test abs(S._value_at(w - sin(X) * v, X)) < 1e-10
+    end
+    # a rational function alone keeps its real partial fractions
+    @test !occursin("ρ", string(E((a + b * X^2)^-2, X))) && S._split_binomial(1 / (a + b * X)) === nothing
+    # 4.1.11 #74, 4.1.11 #105, 6.2.2 #74: unevaluated before
+    for u in (sin(d * X + c) * X / (a + b * X^2)^3, sin(d * X + c) / (a + b * X^3)^2, cosh(d * X + c) * X / (a + b * X^2)^3)
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "cycles up to constant factors" begin
     X = S.X
     @syms e n
