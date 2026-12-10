@@ -147,7 +147,7 @@ FUNCS["ExpandIntegrand"] = function (as...)
     u, v = _s(as[1]), _s(as[2])
     w = _expand_integrand(v)
     if w.kind != SymJ.ADD && has(u, X)
-        w2 = _split_binomial(v)
+        w2 = _split_roots(v)
         w2 === nothing || (w = w2)
     end
     w.kind == SymJ.ADD && has(u, X) && return sum(u * t for t in _terms(w); init = SymJ.ZERO)
@@ -191,43 +191,88 @@ function _split_quadratic(u::Sym)
     (e + r) / (b - q + 2c * X) + (e - r) / (b + q + 2c * X)
 end
 
-# x^m (a + b x^n)^p, n >= 2, p a negative integer, 0 <= m < n |p|, over the n roots of
-# a + b x^n (RUBI's ExpandIntegrand[(a + b x^n)^p, x] and ExpandIntegrand[1/(a + b u^n),
-# x]): with q = Rt(-a/b, n) the roots are r_k = (-1)^(2k/n) q, a + b x^n = b ∏ (x - r_k),
-# and the partial fractions in x - r_k are found with the roots as symbols, then
-# substituted. Used only for ExpandIntegrand[u, v, x], where u (sin(c + d x), say) has
-# rules for each u/(x - r)^j; a rational function alone keeps its real partial fractions.
+# x^m (a + b x^n)^p or x^m (a + b x + c x^2)^p, p a negative integer, over the roots of
+# the binomial or quadratic (RUBI's ExpandIntegrand[(a + b x^n)^p, x], ExpandIntegrand[1/(a
+# + b u^n), x] and ExpandIntegrand[u^m (a + b u^n + c u^(2n))^p, x]): for a + b x^n, with
+# q = Rt(-a/b, n), the roots are (-1)^(2k/n) q; for a + b x + c x^2, (-b ± Rt(b^2 - 4 a c,
+# 2))/(2c). The partial fractions in x - r are found with the roots as symbols, then
+# substituted. Used for ExpandIntegrand[u, v, x], where u (sin(c + d x), say) has rules
+# for each u/(x - r)^j, and for ExpandTrig, with x standing for a trig function; a
+# rational function alone keeps its real partial fractions.
 const _ROOTSYMS = [SymJ.Sym(Symbol("ρ", k)) for k in 1:6]
-function _split_binomial(v::Sym)
+function _split_roots(v::Sym)
     _is_rational_in_x(v) || return nothing
     nu, de = SymJ.numer_denom(v)
     fs = de.kind == SymJ.MUL ? collect(zip(de.args, de.exps)) :
          de.kind == SymJ.POW ? [(de.args[1], de.args[2])] : [(de, SymJ.ONE)]
     c0 = de.kind == SymJ.MUL ? Sym(de.num) : SymJ.ONE
-    B, j = nothing, 0
+    B, j, k = nothing, 0, 0
     for (f, e) in fs
         has(f, X) || (c0 *= f^e; continue)
-        (B === nothing && _isinteger(e) && _rat(e) > 0) || return nothing
-        B, j = f, Int(_rat(e))
+        (_isinteger(e) && _rat(e) > 0) || return nothing
+        if isequal(f, X)
+            k = Int(_rat(e))
+        elseif B === nothing
+            B, j = f, Int(_rat(e))
+        else
+            return nothing
+        end
     end
     B === nothing && return nothing
     cs = _coeffs(B, X)
-    (cs === nothing || any(c -> has(c, X), cs)) && return nothing
+    (cs === nothing || any(c -> has(c, X), cs) || iszero(cs[1])) && return nothing
     n = length(cs) - 1
-    (2 <= n <= length(_ROOTSYMS) && all(iszero, cs[2:n]) && !iszero(cs[1])) || return nothing
-    (n == 2 && j == 1) && return nothing                 # _split_quadratic's case
-    n * j <= 12 || return nothing
-    a, b = cs[1], cs[n+1]
+    (2 <= n <= length(_ROOTSYMS) && n * j <= 12) || return nothing
     cn = _coeffs(nu, X)
-    (cn === nothing || any(c -> has(c, X), cn) || length(cn) - 1 >= n * j) && return nothing
+    (cn === nothing || any(c -> has(c, X), cn)) && return nothing
+    if all(iszero, cs[2:n])                                  # a + b x^n
+        a, b = cs[1], cs[n+1]
+        q = FUNCS["Rt"](-a / b, n)
+        rs = [(Sym(-1))^(Sym(2i // n)) * q for i in 1:n]
+    elseif n == 2                                            # a + b x + c x^2
+        a, b, c = cs
+        disc = expand(b^2 - 4a * c)
+        iszero(disc) && return nothing
+        f = try factor(B) catch; B end                       # factors over the rationals
+        (f.kind == SymJ.POW || (f.kind == SymJ.MUL && count(a -> has(a, X), f.args) >= 2)) && return nothing
+        q = FUNCS["Rt"](disc, 2)
+        rs = [(-b - q) / (2c), (-b + q) / (2c)]
+        b = c
+    else
+        return nothing
+    end
     R = _ROOTSYMS[1:n]
-    w = try apart(nu / prod((X - r)^j for r in R), X) catch; return nothing end
+    w = try apart(nu / (X^k * prod((X - r)^j for r in R)), X) catch; return nothing end
     w.kind == SymJ.ADD || return nothing
-    q = FUNCS["Rt"](-a / b, n)
-    rs = [(Sym(-1))^(Sym(2k // n)) * q for k in 1:n]
-    w = subs(w, (R[k] => rs[k] for k in 1:n)...)
+    w = subs(w, (R[i] => rs[i] for i in 1:n)...)
     w.kind == SymJ.ADD || return nothing
     sum(t / (c0 * b^j) for t in _terms(w); init = SymJ.ZERO)
+end
+
+# ExpandTrig[u, x], ExpandTrig[u, v, x]: RUBI's is ExpandIntegrand with the trig function
+# as the variable, so sin^m/(a + b sin + c sin^2) is split over the roots of the quadratic;
+# else, as before, expanded
+const _KERNEL = SymJ.Sym(:κ)
+function _trig_kernels!(out, u)
+    u isa Sym || return out
+    if u.kind == SymJ.FN && u.name in _TRIG && has(u, X)
+        push!(out, u)
+    else
+        foreach(a -> _trig_kernels!(out, a), u.args)
+        foreach(a -> _trig_kernels!(out, a), u.exps)
+    end
+    out
+end
+function _expand_trig(w::Sym)
+    ks = unique(_trig_kernels!(Sym[], w))
+    if length(ks) == 1
+        wk = subs(w, only(ks) => _KERNEL)
+        if !has(wk, X)
+            v = _split_roots(subs(wk, _KERNEL => X))
+            v === nothing || return subs(v, X => only(ks))
+        end
+    end
+    expand(w)
 end
 
 function _expand_rational_factors(u::Sym)
@@ -244,7 +289,7 @@ function _expand_rational_factors(u::Sym)
     sum(t * w for t in _terms(v); init = SymJ.ZERO)
 end
 FUNCS["ExpandToSum"] = (as...) -> expand(length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1]))
-FUNCS["ExpandTrig"] = (as...) -> expand(length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1]))
+FUNCS["ExpandTrig"] = (as...) -> _expand_trig(length(as) == 3 ? _s(as[1]) * _s(as[2]) : _s(as[1]))
 
 function _is_rational_in_x(e::Sym)
     k = e.kind
