@@ -54,3 +54,39 @@ FUNCS["List"] = (as...) -> Any[as...]
 for (k, v) in FUNCTION_NAMES
     FUNCS[k] = _symfn(v)
 end
+# PolyLog[n, z] of an integer n <= 1 is elementary, and Mathematica evaluates it: PolyLog[1,
+# z] = -Log[1 - z], PolyLog[0, z] = z/(1 - z), PolyLog[n - 1, z] = z D[PolyLog[n, z], z].
+# RUBI's rules rely on it: 8.8's integration by parts lowers the order to 1, and the
+# rules for logs take over.
+const _PLZ = SymJ.Sym(:ζ)
+function _polylog(n, z)
+    n, z = _sym(n), _sym(z)
+    (_isinteger(n) && _rat(n) <= 1 && _rat(n) >= -6) || return apply_function(:li, Sym[n, z])
+    k = Int(_rat(n))
+    k == 1 && return -log(1 - z)
+    w = _PLZ / (1 - _PLZ)
+    for _ in 1:-k
+        w = cancel(_PLZ * diff(w, _PLZ))
+    end
+    subs(w, _PLZ => z)
+end
+FUNCS["PolyLog"] = _polylog
+# Gamma[n, z] of a positive integer n is elementary, and Mathematica evaluates it:
+# (n - 1)! E^-z Sum[z^k/k!, {k, 0, n - 1}] (8.6's answers: Int[Gamma[1, a x]/x] is
+# ExpIntegralEi[-a x])
+function _gamma(as...)
+    length(as) == 2 || return apply_function(:gamma, Sym[_sym(a) for a in as])
+    n, z = _sym(as[1]), _sym(as[2])
+    (_isinteger(n) && 1 <= _rat(n) <= 20) || return apply_function(:gamma, Sym[n, z])
+    k = Int(_rat(n))
+    factorial(big(k - 1)) * exp(-z) * sum(z^i / factorial(big(i)) for i in 0:k-1)
+end
+FUNCS["Gamma"] = _gamma
+# ExpIntegralE[-n, z], n >= 0 an integer, likewise: Gamma[n + 1, z]/z^(n + 1)
+function _expint(n, z)
+    n, z = _sym(n), _sym(z)
+    (_isinteger(n) && -20 <= _rat(n) <= 0) || return apply_function(:expint, Sym[n, z])
+    k = -Int(_rat(n))
+    _gamma(Sym(k + 1), z) / z^(k + 1)
+end
+FUNCS["ExpIntegralE"] = _expint
