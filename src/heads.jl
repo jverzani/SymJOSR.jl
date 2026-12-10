@@ -71,3 +71,14 @@ function _polylog(n, z)
     subs(w, _PLZ => z)
 end
 FUNCS["PolyLog"] = _polylog
+# Gamma[n, z] of a positive integer n is elementary, and Mathematica evaluates it:
+# (n - 1)! E^-z Sum[z^k/k!, {k, 0, n - 1}] (8.6's answers: Int[Gamma[1, a x]/x] is
+# ExpIntegralEi[-a x])
+function _gamma(as...)
+    length(as) == 2 || return apply_function(:gamma, Sym[_sym(a) for a in as])
+    n, z = _sym(as[1]), _sym(as[2])
+    (_isinteger(n) && 1 <= _rat(n) <= 20) || return apply_function(:gamma, Sym[n, z])
+    k = Int(_rat(n))
+    factorial(big(k - 1)) * exp(-z) * sum(z^i / factorial(big(i)) for i in 0:k-1)
+end
+FUNCS["Gamma"] = _gamma

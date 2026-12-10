@@ -926,7 +926,7 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
-@testset "PolyLog of an integer order <= 1 is elementary" begin
+@testset "PolyLog of an integer order <= 1, Gamma of a positive integer: elementary" begin
     X = S.X
     @syms a z
     PL = S.FUNCS["PolyLog"]
@@ -934,6 +934,13 @@ end
     @test abs(S._value_at(PL(0, z) - z / (1 - z), z)) < 1e-12
     @test abs(S._value_at(PL(-2, z) - z * (1 + z) / (1 - z)^3, z)) < 1e-12
     @test isequal(PL(2, z), SymJ.apply_function(:li, Sym[2, z]))
+    G = S.FUNCS["Gamma"]
+    @test isequal(G(1, z), exp(-z)) && abs(S._value_at(G(3, z) - 2exp(-z) * (1 + z + z^2 / 2), z)) < 1e-12
+    @test isequal(G(0, z), SymJ.apply_function(:gamma, Sym[0, z]))
+    # 8.6 #13: Int[Gamma[1, a x]/x] is ExpIntegralEi[-a x]
+    u = G(1, a * X) / X
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
     # 8.8 #39: by parts down to PolyLog[1, a x^2], then the rules for logs
     u = X^4 * PL(3, a * X^2)
     r = S.integrate(u, X; timeout = 60)
