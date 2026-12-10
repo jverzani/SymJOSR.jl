@@ -1020,6 +1020,8 @@ end
         @test !isequal(w, u) && abs(S._value_at(w - u, X)) < 1e-10
     end
     @test !S.FUNCS["TrigSimplifyQ"](sin(X)^2 / (a + cos(X)))
+    # coefficients free of trig functions of v (4.7.7 #798)
+    @test !S.FUNCS["TrigSimplifyQ"](cos(X)^3 * sec(X)^2 * X * exp(sin(X)) - sec(X)^2 * sin(X) * exp(sin(X)))
     @test S.FUNCS["InertTrigQ"](sin) && S.FUNCS["InertTrigQ"](sin, csc) && !S.FUNCS["InertTrigQ"](sin, cos) &&
         !S.FUNCS["InertTrigQ"](sin(X)) && !S.FUNCS["InertTrigQ"](sinh)
     # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution). (Its

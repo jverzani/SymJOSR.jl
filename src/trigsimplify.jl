@@ -95,9 +95,18 @@ _ts_rules() = _TSR[] === nothing ? (_TSR[] = _trig_simplify_rules()) : _TSR[]
 
 _has_trig(u) = u isa Sym && ((u.kind == SymJ.FN && u.name in _TRIG) || any(_has_trig, u.args) || any(_has_trig, u.exps))
 
+# The coefficients a, b, c of the rules for sums of trig functions of v are free of trig
+# functions of v. Mathematica has cos(x)^3 sec(x)^2 as Cos[x], so RUBI's a, b never have
+# them; SymJ keeps both, and cos(x)^3 sec(x)^2 x e^sin(x) - sec(x)^2 sin(x) e^sin(x)
+# (4.7.7 #798) matched a sec(x)^m + b cos(x)^n with a, b the rest of each term: the result
+# was no simpler, so TrigSimplifyQ held for every form the rules gave it (0.5 s -> 46 s).
+_has_trig_of(e::Sym, v) = (e.kind == SymJ.FN && e.name in _TRIG && isequal(e.args[1], v)) ||
+    any(a -> _has_trig_of(a, v), e.args) || any(a -> _has_trig_of(a, v), e.exps)
+_has_trig_of(e, v) = false
 function _trig_simplify_aux(u::Sym)
     for (p, f) in _ts_rules(), m in eachmatch(p, u)
         b = Dict{Symbol,Sym}(k => _s(v) for (k, v) in m)
+        haskey(b, :v) && any(k -> haskey(b, k) && _has_trig_of(b[k], b[:v]), (:a, :b, :c)) && continue
         w = try f(b) catch err; err isa KeyError ? nothing : rethrow() end
         w === nothing || return _s(w)
     end
