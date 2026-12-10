@@ -438,8 +438,10 @@ function _is_rational_in_x(e::Sym)
     k = e.kind
     k in (SymJ.NUMBER, SymJ.SYMBOL, SymJ.CONSTANT, SymJ.PARAMETER) && return true
     k == SymJ.ADD && return all(_is_rational_in_x, e.args)
+    # a factor's exponent: an integer when its base has x, free of x otherwise (SymJ keeps
+    # exp(z) in a product as the base E to the power z: e^(2 i f x) is not rational in x)
     k == SymJ.MUL && return all(_is_rational_in_x, e.args) &&
-        all(i -> !has(e.args[i], X) || _isinteger(e.exps[i]), eachindex(e.args))
+        all(i -> has(e.args[i], X) ? _isinteger(e.exps[i]) : !has(e.exps[i], X), eachindex(e.args))
     k == SymJ.POW && return _is_rational_in_x(e.args[1]) && (!has(e.args[1], X) ? !has(e.args[2], X) : _isinteger(e.args[2]))
     !has(e, X)
 end

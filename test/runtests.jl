@@ -1088,3 +1088,15 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "_is_rational_in_x: x in a factor's exponent (exp(z) in a product)" begin
+    X = S.X
+    @syms a b c d e f
+    @test !S._is_rational_in_x(a / (b + exp(2im * (e + f * X))))
+    @test !S._is_rational_in_x(X * exp(f * X))
+    @test S._is_rational_in_x(a * X^2 / (b + X)) && S._is_rational_in_x(exp(e) * X)
+    # 4.3.10 #60: ExpandIntegrand of 4.3.10 #18's exponential form expanded, not one fraction
+    u = (d * X + c)^2 / (a + b * tan(f * X + e))^2
+    r = S.integrate(u, X; timeout = 120)
+    @test r !== nothing && S._verify(r, u)
+end
