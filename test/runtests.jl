@@ -1009,3 +1009,36 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "TrigSimplify, InertTrigQ; 4.7.5's tan(v/2) substitution" begin
+    X = S.X
+    @syms a b
+    TS = S.FUNCS["TrigSimplify"]
+    @test isequal(TS(1 - sin(X)^2), cos(X)^2) && isequal(TS(a + cos(X)^2 + sin(X)^2), a + 1)
+    for u in (1 / (csc(X) + sin(X)), sin(X)^2 / (1 + cos(X)), cos(X) * (1 + tan(X) + sec(X))^2, (a * cos(X)^2 + b * sin(X)^2)^3)
+        w = TS(u)
+        @test !isequal(w, u) && abs(S._value_at(w - u, X)) < 1e-10
+    end
+    @test !S.FUNCS["TrigSimplifyQ"](sin(X)^2 / (a + cos(X)))
+    # coefficients free of trig functions of v (4.7.7 #798)
+    @test !S.FUNCS["TrigSimplifyQ"](cos(X)^3 * sec(X)^2 * X * exp(sin(X)) - sec(X)^2 * sin(X) * exp(sin(X)))
+    @test S.FUNCS["InertTrigQ"](sin) && S.FUNCS["InertTrigQ"](sin, csc) && !S.FUNCS["InertTrigQ"](sin, cos) &&
+        !S.FUNCS["InertTrigQ"](sin(X)) && !S.FUNCS["InertTrigQ"](sinh)
+    # 4.7.2 #215, #250 (TrigSimplify); #205, #117, #294 (the tan(v/2) substitution). (Its
+    # trials in Block have BLOCK_TIME seconds, and the first calls include compiling.)
+    S.BLOCK_TIME[] = 60
+    for u in (1 / (csc(X) + sin(X)), cos(X)^3 / (a * sin(X) + b * tan(X)), tan(X) / (cot(X) + csc(X)),
+              sec(X)^2 / (a * cos(X) + b * sin(X)), cot(X) / (a * sin(X) + b * cos(X)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+    S.BLOCK_TIME[] = 5
+    # #72 left to the rules after it: a fractional power (4.2.1.2 #58), and, after its time
+    # in Block, complex coefficients (6.4.7 #50)
+    @syms c d e
+    @test !S.FUNCS["RationalFunctionOfTrigQ"](sqrt(e * sin(d * X + c)) * sin(d * X + c)^5 / (a + b * cos(d * X + c)), X)
+    for u in (sqrt(e * sin(d * X + c)) * sin(d * X + c)^5 / (a + b * cos(d * X + c)), 1 / (coth(X)^3 + 1))
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
