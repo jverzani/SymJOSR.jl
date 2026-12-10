@@ -939,3 +939,24 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "small utilities: Atan2, Divides, PerfectSquareQ, Quotient, Binomial, ..." begin
+    X = S.X
+    @syms a b c d
+    F = S.FUNCS
+    # ArcTan[x, y], in each quadrant
+    for (x0, y0) in ((2, 3), (-2, 3), (-2, -3), (2, -3))
+        @test N(F["Atan2"](Sym(x0), Sym(y0))) ≈ atan(y0, x0)
+    end
+    @test iszero(F["Atan2"](Sym(2), Sym(0)))
+    @test isequal(F["Divides"](a, a * X, X), false) && isequal(F["Divides"](X, a * X, X), a)
+    @test F["PerfectSquareQ"](Sym(9 // 4)) && !F["PerfectSquareQ"](Sym(2)) && F["PerfectSquareQ"](expand((X + a)^2))
+    @test isequal(F["Quotient"](Sym(7), Sym(2)), Sym(3)) && isequal(F["Binomial"](Sym(5), Sym(2)), Sym(10))
+    @test isequal(F["Factorial"](Sym(5)), Sym(120))
+    @test length(S.load_rules().skipped) < 60
+    # 4.7.7 #234, #244, through 4.1.5's rules for (a cos + b sin)^n
+    for u in ((a * cos(d * X + c) + b * sin(d * X + c))^(3 // 2), 1 / sqrt(2cos(d * X + c) + 3sin(d * X + c)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end

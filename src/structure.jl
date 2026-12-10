@@ -1094,3 +1094,38 @@ FUNCS["PolynomialDivide"] = function (args...)
     (su === nothing || sv === nothing) && throw(OSRError("PolynomialDivide"))
     subs(_polynomial_divide(su, sv, _T), _T => w)
 end
+
+# ---- small RUBI and Mathematica utilities that some rules use (the rules were skipped
+# without them)
+
+# Atan2[x, y]: Mathematica's ArcTan[x, y], the angle of the point (x, y), as 2 ArcTan[y/(
+# Sqrt[x^2 + y^2] + x)]: right off the negative x axis (4.1.5, 4.1.6: a cos + b sin =
+# Sqrt[a^2 + b^2] cos(v - ArcTan[a, b]))
+FUNCS["Atan2"] = (x, y) -> (x = _s(x); y = _s(y); iszero(y) ? (FUNCS["GtQ"](x, 0) === true ? SymJ.ZERO : throw(OSRError("Atan2 on the negative x axis"))) : 2atan(y / (sqrt(x^2 + y^2) + x)))
+FUNCS["Factor"] = u -> (u = _s(u); try factor(u) catch err; err isa InterruptException && rethrow(); _timedout(err) && rethrow(); u end)
+# Divides[y, u, x]: u/y when it is free of x, else False
+FUNCS["Divides"] = (y, u, x) -> (v = FUNCS["Simplify"](_s(u) / _s(y)); _free(v, _s(x)) ? v : false)
+# PerfectSquareQ[u]: u is the square of a rational number or of a polynomial (its factors
+# to even powers)
+function _perfect_square(u)
+    u = _s(u)
+    if _isrational(u)
+        r = _rat(u)
+        r >= 0 || return false
+        n, d = numerator(r), denominator(r)
+        return isqrt(n)^2 == n && isqrt(d)^2 == d
+    end
+    f = try factor(u) catch; return false end
+    fs = f.kind == SymJ.MUL ? collect(zip(f.args, f.exps)) : f.kind == SymJ.POW ? [(f.args[1], f.args[2])] : return false
+    c = f.kind == SymJ.MUL ? Sym(f.num) : SymJ.ONE
+    all(((b, e),) -> _isinteger(e) && iseven(_rat(e)), fs) && _perfect_square(c)
+end
+FUNCS["PerfectSquareQ"] = _perfect_square
+FUNCS["Quotient"] = (m, n) -> (m = _s(m); n = _s(n); _isrational(m) && _isrational(n)) ? Sym(fld(_rat(m), _rat(n))) : throw(OSRError("Quotient"))
+FUNCS["Binomial"] = (n, k) -> (n = _s(n); k = _s(k); _isinteger(n) && _isinteger(k)) ? Sym(binomial(BigInt(_rat(n)), BigInt(_rat(k)))) : throw(OSRError("Binomial"))
+FUNCS["Factorial"] = n -> (n = _s(n); _isinteger(n) && _rat(n) >= 0) ? Sym(factorial(BigInt(_rat(n)))) : throw(OSRError("Factorial"))
+FUNCS["Apart"] = (u, x = X) -> (u = _s(u); try apart(u, _s(x)) catch err; err isa InterruptException && rethrow(); _timedout(err) && rethrow(); u end)
+# ExpandExpression[u, x], RationalFunctionExpand[u, x]: our ExpandIntegrand[u, x] (which
+# is RUBI's ExpandExpression in part)
+FUNCS["ExpandExpression"] = (u, x) -> _expand_integrand(_s(u))
+FUNCS["RationalFunctionExpand"] = (u, x) -> _expand_integrand(_s(u))
