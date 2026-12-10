@@ -925,3 +925,17 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "PolyLog of an integer order <= 1 is elementary" begin
+    X = S.X
+    @syms a z
+    PL = S.FUNCS["PolyLog"]
+    @test isequal(PL(1, z), -log(1 - z))
+    @test abs(S._value_at(PL(0, z) - z / (1 - z), z)) < 1e-12
+    @test abs(S._value_at(PL(-2, z) - z * (1 + z) / (1 - z)^3, z)) < 1e-12
+    @test isequal(PL(2, z), SymJ.apply_function(:li, Sym[2, z]))
+    # 8.8 #39: by parts down to PolyLog[1, a x^2], then the rules for logs
+    u = X^4 * PL(3, a * X^2)
+    r = S.integrate(u, X; timeout = 60)
+    @test r !== nothing && S._verify(r, u)
+end

@@ -54,3 +54,20 @@ FUNCS["List"] = (as...) -> Any[as...]
 for (k, v) in FUNCTION_NAMES
     FUNCS[k] = _symfn(v)
 end
+# PolyLog[n, z] of an integer n <= 1 is elementary, and Mathematica evaluates it: PolyLog[1,
+# z] = -Log[1 - z], PolyLog[0, z] = z/(1 - z), PolyLog[n - 1, z] = z D[PolyLog[n, z], z].
+# RUBI's rules rely on it: 8.8's integration by parts lowers the order to 1, and the
+# rules for logs take over.
+const _PLZ = SymJ.Sym(:ζ)
+function _polylog(n, z)
+    n, z = _sym(n), _sym(z)
+    (_isinteger(n) && _rat(n) <= 1 && _rat(n) >= -6) || return apply_function(:li, Sym[n, z])
+    k = Int(_rat(n))
+    k == 1 && return -log(1 - z)
+    w = _PLZ / (1 - _PLZ)
+    for _ in 1:-k
+        w = cancel(_PLZ * diff(w, _PLZ))
+    end
+    subs(w, _PLZ => z)
+end
+FUNCS["PolyLog"] = _polylog
