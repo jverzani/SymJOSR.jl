@@ -1009,3 +1009,21 @@ end
     r = S.integrate(u, X; timeout = 60)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "ExpandIntegrand: partial fractions in a trig function (SmartApart)" begin
+    X = S.X
+    @syms a b c d e f
+    EI = S.FUNCS["ExpandIntegrand"]
+    s = sin(f * X + e)
+    w = EI(d * X + c, s^2 / (b + a * s)^2, X)
+    @test w.kind == SymJ.ADD && length(S._terms(w)) >= 3 && abs(S._value_at(w - (d * X + c) * s^2 / (b + a * s)^2, X)) < 1e-10
+    # complex coefficients (a hyperbolic function as a trig one): i is kept as a symbol in apart
+    v = sin(im * X)^2 / (im * b + a * sin(im * X))^2
+    w = S._apart_kernel(v)
+    @test w !== nothing && abs(S._value_at(w - v, X)) < 1e-10
+    # 4.5.10 #41, 6.6.2 #48 (4.5.10 #12: Int[ExpandIntegrand[(c + d x)^m, sin^2/(b + a sin)^2, x]])
+    for u in ((d * X + c) / (a + b * sec(f * X + e))^2, X / (a + b * csch(d * sqrt(X) + c))^2)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
