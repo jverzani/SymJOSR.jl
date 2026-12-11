@@ -369,8 +369,9 @@ end
     X = S.X
     # 1.3.1 #157: one _int on a large integrand tries the rules for minutes without entering
     # another _int; the limit is also checked before each rule and for each candidate match
+    # (it is unevaluated after about 5 s now that ExpandIntegrand keeps factored forms: 1 s)
     u = X^2 / (X^6 + 18 * X^4 + 324 * X^3 + 108 * X^2 + 216)^2
-    t = @elapsed st = S._check(u, R, 2.0)[1]
+    t = @elapsed st = S._check(u, R, 1.0)[1]
     @test st === :timeout && t < 30
 end
 
@@ -1101,4 +1102,19 @@ end
         r = S.integrate(u, X; timeout = 120)
         @test r !== nothing && S._verify(r, u)
     end
+end
+
+@testset "_is_rational_in_x: x in a factor's exponent (exp(z) in a product)" begin
+    X = S.X
+    @syms a b c d e f
+    @test !S._is_rational_in_x(a / (b + exp(2im * (e + f * X))))
+    @test !S._is_rational_in_x(X * exp(f * X))
+    @test S._is_rational_in_x(a * X^2 / (b + X)) && S._is_rational_in_x(exp(e) * X)
+    # ExpandIntegrand keeps (d + e x)^-5 factored when nothing splits (2.1 #18 by 1.3.3 #11)
+    @syms F
+    @test isequal(S.FUNCS["ExpandIntegrand"](F^(c * (a + b * X)), (d + e * X)^(-5), X), F^(c * (a + b * X)) / (d + e * X)^5)
+    # 4.3.10 #60: ExpandIntegrand of 4.3.10 #18's exponential form expanded, not one fraction
+    u = (d * X + c)^2 / (a + b * tan(f * X + e))^2
+    r = S.integrate(u, X; timeout = 120)
+    @test r !== nothing && S._verify(r, u)
 end

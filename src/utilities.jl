@@ -265,14 +265,24 @@ FUNCS["ExpandIntegrand"] = function (as...)
         w2 === nothing || (w = w2)
     end
     w.kind == SymJ.ADD && has(u, X) && return sum(u * t for t in _terms(w); init = SymJ.ZERO)
-    _expand_integrand(u * v)
+    # the product expanded when that gives a sum; else u w, as RUBI's DistributeOverTerms
+    # (plain expansion multiplied out (d + e x)^-5 in F^(c (a + b x)) (d + e x)^-5, 2.1 #18)
+    z = _expand_integrand(u * v)
+    z.kind == SymJ.ADD ? z : u * w
 end
 function _expand_integrand(u::Sym)
     v = _split_quadratic(u)
     v === nothing || return v
     v = _expand_linear_product(u)
     v === nothing || return v
-    _is_rational_in_x(u) && (e = expand(u); return (try apart(e, X) catch; e end))
+    # a rational function in partial fractions; when that gives no sum, u as it is: the
+    # expanded form of (d + e x)^-5 is 1/(e^5 x^5 + ...), which no rule takes (1.3.3 #11
+    # factors it to call ExpandIntegrand[F^(c (a + b x)), (d + e x)^-5, x], 2.1 #18)
+    if _is_rational_in_x(u)
+        e = expand(u)
+        v = try apart(e, X) catch; e end
+        return v.kind == SymJ.ADD ? v : e.kind == SymJ.ADD ? e : u
+    end
     # RUBI's ExpandExpression, before plain expansion: the rational factors in partial
     # fractions, each term times the other factors (SmartApart[RationalFunctionFactors[u,
     # x]] times NonrationalFunctionFactors[u, x]): sin(x)/(x^3 + x^2) is sin(x)/x^2 -
@@ -483,8 +493,10 @@ function _is_rational_in_x(e::Sym)
     k = e.kind
     k in (SymJ.NUMBER, SymJ.SYMBOL, SymJ.CONSTANT, SymJ.PARAMETER) && return true
     k == SymJ.ADD && return all(_is_rational_in_x, e.args)
+    # a factor's exponent: an integer when its base has x, free of x otherwise (SymJ keeps
+    # exp(z) in a product as the base E to the power z: e^(2 i f x) is not rational in x)
     k == SymJ.MUL && return all(_is_rational_in_x, e.args) &&
-        all(i -> !has(e.args[i], X) || _isinteger(e.exps[i]), eachindex(e.args))
+        all(i -> has(e.args[i], X) ? _isinteger(e.exps[i]) : !has(e.exps[i], X), eachindex(e.args))
     k == SymJ.POW && return _is_rational_in_x(e.args[1]) && (!has(e.args[1], X) ? !has(e.args[2], X) : _isinteger(e.args[2]))
     !has(e, X)
 end
