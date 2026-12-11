@@ -1182,6 +1182,21 @@ end
     @test !S._rubi_unintegrable(Any["Power", "x", 2])
 end
 
+@testset "active Tan/Cot of an imaginary product, as Mathematica evaluates them" begin
+    X = S.X
+    F = S.FUNCS
+    @test isequal(F["Tan"](im * X), im * tanh(X))
+    @test isequal(F["Cot"](2im * X), -im * coth(2X))
+    @test isequal(F["Tan"](X), tan(X))
+    @test isequal(F["tan"](im * X), tan(im * X))                  # inert: kept
+    # 4.7.5 #34's substitution for cos(tanh(x)) is then tanh(x) (6.3.2 #201-#203, 6.4.2 #180)
+    @syms a b
+    for u in (cos(tanh(X)), cos(tanh(a + b * X))^2, cos(coth(X)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "GeneralizedTrinomialQ of a polynomial not written as a sum of monomials" begin
     X = S.X
     F = S.FUNCS
