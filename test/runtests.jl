@@ -469,6 +469,14 @@ end
     r = ω * sqrt(Sym(π)) * (SymJ.apply_function(:erf, Sym[ω * w]) - erfi(ω * w)) / 2
     @test S._const_diff(r, sqrt(2Sym(π)) * fs(sqrt(2 / Sym(π)) * w) + 3, w)
     @test !S._const_diff(r + X, sqrt(2Sym(π)) * fs(sqrt(2 / Sym(π)) * w), w)
+    # answers equal up to a constant that changes where u leaves the real domain: x atanh(x) +
+    # log(1 - x^2)/2 and x atanh(x) + log(x^2 - 1)/2 differ by -iπ/2 for x < 1, by +iπ/2 past
+    # it, where atanh(x) is not real; compared only where u is real (7.3.2 #95, 7.2.4b #26)
+    let u = atanh(X), r = X * atanh(X) + log(1 - X^2) / 2, e = X * atanh(X) + log(X^2 - 1) / 2
+        @test !S._const_diff(r, e, u)
+        @test S._const_diff(r, e, u; real_u = true)
+        @test !S._const_diff(r + X, e, u; real_u = true)
+    end
 end
 
 @testset "trig products in Mathematica's form" begin
