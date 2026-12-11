@@ -2,6 +2,28 @@
 
 This picks up the work in `notes/missing-rules/README.md`, and its suggested order, steps 1–5. It was written in case the session was interrupted.
 
+## Since then (2026-12-11)
+
+The sections below are as of 2026-11-28 (with a note from 2026-12-04). Since then, #37–#76 are all merged:
+- **#37–#39:** `SimplerIntegrandQ`, Euler substitutions, and `integrate(...; timeout)` with per-call state in a ScopedValue.
+- **Speed and limits (#40–#45, #56–#62):** the rules are indexed by the function heads their patterns need. SymJ's own computations stop at the time limit (`SymJ.with_time_limit`). A precompile workload was added. Integrands are remembered within one integration, and the cycle test works up to constant factors. A failed `Condition` is a value, not an exception, and polynomial coefficients are cached.
+- **Checker (#41, #51):** large `cancel`/`expand` calls are skipped, and a float disagreement is confirmed in exact arithmetic.
+- **Utilities RUBI uses, added (#42, #44, #46, #48, #49, #53, #63, #66, #67, #70–#72, #74):** `LinearQ`/`QuadraticQ` of lists, `EqQ` of functions, `AppellF1`, `MonomialQ`, `PolyGCD`, `Expon[u, x, Min]`, `SubstAux`, `HypergeometricPFQ`, `Exponent`, elementary `PolyLog`/`Gamma`/`ExpIntegralE`, `ExpandTrigExpand`, `Divides`, `Factor`, and others. These include the items listed below as "still skipped": `TrigSimplify`, `InertTrigQ` and the tan(v/2) substitution (4.7.5 #72) in #72, and `FunctionOfLog` (3.5 #44) in #74.
+- **`ExpandIntegrand` and inert trig (#54, #55, #64, #68, #69, #73, #75, #76):** partial fractions of rational factors, over the roots of quadratics and binomials, in a trig function, and in xⁿ for a symbolic n (RUBI's `SmartApart`). Also `DeactivateTrig`/`FixInertTrigFunction` and `UnifyInertTrigFunction`. `exp` of x no longer counts as rational in x, and a factored form is kept when nothing splits.
+
+**Full suite after #76** (7,870 problems, 15 s each): 7,078 verified, 710 unevaluated, 7 timeout, 61 wrong, 14 error. The `wrong` count differs from the 3 shown in #75's table. The cause was not checked, but it is the same on both sides of each comparison.
+
+**Still skipped at load:** 45 rules (`R.skipped`). The largest groups are `InertTrigFreeQ` (9), `Integral` (8), the `PowerOfLinear*` family (6), `Discriminant`/`InverseFunctionOfLinear`/`SubstForInverseFunction` (4), and `pat(::Float64)` (3). The rest are `Root`, `ExpandLinearProduct`, `C`, `Expon` in a `MatchQ` pattern, `SubstPower`, `SplitProduct`/`SumBaseQ`, `Factorial`, `RationalFunctionExponents` and `FunctionExpand`.
+
+**Measuring now:** `notes/harness/job2.sh` and `timing2.jl`, the resumable runner that stops stuck jobs, on `notes/handoff-scripts/picks.tsv`. It is split into chunks so each Julia process restarts often, with main and the branch run side by side by `xargs -P 2`. The machine shut down under load on 2026-12-11, so use at most 2 processes.
+
+**After a reboot:**
+- Worktrees in the scratchpad under `/private/tmp` are gone: run `git worktree prune` and recreate them.
+- Copy `Manifest.toml` into each worktree and run `Pkg.update("SymJ")`. SymJ comes from GitHub main, and an old one fails to precompile with `_PNode has no field literals`.
+- If Pkg reports "GC failed", a stray `]` line in `~/.julia/logs/scratch_usage.toml` is the cause (parallel runs append to it).
+
+**macOS file names ignore case:** this file is `notes/handoff.md`. Writing `notes/HANDOFF.md` overwrites it.
+
 ## Where things stand
 
 | Step | What | PR | State |
