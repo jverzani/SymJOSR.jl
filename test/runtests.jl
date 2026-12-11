@@ -1181,3 +1181,17 @@ end
     @test S._rubi_unintegrable(Any["Add", Any["Multiply", 2, "x"], Any["Unintegrable", "u", "x"]])
     @test !S._rubi_unintegrable(Any["Power", "x", 2])
 end
+
+@testset "GeneralizedTrinomialQ of a polynomial not written as a sum of monomials" begin
+    X = S.X
+    F = S.FUNCS
+    u = 1 - (1 - X^2)^3                                   # 3x^2 - 3x^4 + x^6
+    @test F["GeneralizedTrinomialQ"](u, X)
+    @test !F["GeneralizedTrinomialMatchQ"](u, X)          # so 1.4.2 #26 expands it
+    @test F["GeneralizedTrinomialMatchQ"](expand(u), X)
+    # 1.2.4.2 #125, #128 and Charlwood #44
+    for f in (1 / sqrt(u), sqrt(u), sin(X) / sqrt(1 - sin(X)^6))
+        r = S.integrate(f, X; timeout = 60)
+        @test r !== nothing && S._verify(r, f)
+    end
+end

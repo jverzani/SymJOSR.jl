@@ -1019,6 +1019,12 @@ end
 # GeneralizedTrinomialParts[u, x]: (a, b, c, n, q) with u = a x^q + b x^n + c x^(2n - q)
 function _gen_trinomial_parts(u::Sym, x::Sym)
     ms = _monomials(u, x)
+    # a polynomial not written as a sum of monomials, such as 1 - (1 - x^2)^3: RUBI reads
+    # its exponents from the expanded form (GeneralizedTrinomialMatchQ stays literal, so
+    # 1.4.2 #26 then rewrites u^p as ExpandToSum[u, x]^p)
+    if ms === nothing && u.kind != SymJ.MUL && FUNCS["PolyQ"](u, x)
+        ms = _monomials(expand(u), x)
+    end
     if ms !== nothing && length(ms) == 3 && !any(iszero, keys(ms))
         ks = collect(keys(ms))
         for q in ks, n in ks, r in ks
