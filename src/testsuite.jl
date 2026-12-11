@@ -176,7 +176,7 @@ function _check(u::Sym, rules, timeout; expected::Union{Sym,Nothing} = nothing)
     (r === nothing || _has_int(r)) && return (:unevaluated, u, r)
     ok = expected !== nothing && (try _formal_match(r, expected) catch; false end)
     ok || (ok = try _verify(r, u) catch; false end)
-    ok || (ok = expected !== nothing && (try _const_diff(r, expected, u) catch; false end))
+    ok || (ok = expected !== nothing && (try _const_diff(r, expected, u) || _const_diff(r, expected, u; real_u = true) catch; false end))
     (ok ? :verified : :wrong, u, r)
 end
 
@@ -251,9 +251,13 @@ end
 # answers that evaluate, in forms the formal check does not relate to RUBI's (erf of
 # (-1)^(1/4) z where RUBI has Fresnel integrals), and whose derivative fails the
 # numeric check. Values as in _verify, n/997 in (0.3, 1.7), for two choices of the
-# parameters, four values of x each.
-function _const_diff(r::Sym, e::Sym, u::Sym; params = 2, xs = 4)
-    r, e = last(_concrete_functions(u, r)), last(_concrete_functions(u, e))   # u's unknown functions
+# parameters, four values of x each. With `real_u`, only values of x at which the
+# integrand u is real: an inverse function's answers can differ by a constant that
+# changes where its argument leaves the real domain (atanh(c x^2) at c x^2 = 1: 7.3.2 #95,
+# acosh(c x) at c x = 1: 7.2.4b #26), and differ by more than a constant outside it
+# (asin(c x) for c x > 1: 5.1.4a #200), so x is kept where u, the function integrated, is.
+function _const_diff(r::Sym, e::Sym, u::Sym; params = 2, xs = 4, real_u = false)
+    (u, r), e = _concrete_functions(u, r), last(_concrete_functions(u, e))  # u's unknown functions
     d = r - e
     syms = sort!(collect(setdiff(SymJ.free_symbols(d), Set([X]))); by = string)
     rng = Random.Xoshiro(hash(string(e)))
@@ -261,8 +265,12 @@ function _const_diff(r::Sym, e::Sym, u::Sym; params = 2, xs = 4)
     for _ in 1:4params
         ps = [s => Sym(Float64(v) / 997) for (s, v) in zip(syms, Random.randperm(rng, 1400)[1:length(syms)] .+ 299)]
         vals = ComplexF64[]
-        for _ in 1:4xs
+        for _ in 1:(real_u ? 12 : 4)xs
             xv = Sym(Float64(rand(rng, 300:1700)) / 997)
+            if real_u
+                uv = try SymJ._evalc(subs(u, ps..., X => xv)) catch; continue end
+                uv isa Number && isfinite(uv) && abs(imag(uv)) <= 1e-12 * (1 + abs(uv)) || continue
+            end
             rv = try SymJ._evalc(subs(r, ps..., X => xv)) catch; continue end
             ev_ = try SymJ._evalc(subs(e, ps..., X => xv)) catch; continue end
             rv isa Number && ev_ isa Number && isfinite(rv) && isfinite(ev_) || continue
