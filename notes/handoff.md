@@ -4,7 +4,7 @@ This picks up the work in `notes/missing-rules/README.md`, and its suggested ord
 
 ## Since then (2026-12-11)
 
-The sections below are as of 2026-11-28 (with a note from 2026-12-04). Since then, #37–#76 are all merged:
+The sections below are as of 2026-11-28 (with a note from 2026-12-04). Since then, #37–#81 are all merged:
 - **#37–#39:** `SimplerIntegrandQ`, Euler substitutions, and `integrate(...; timeout)` with per-call state in a ScopedValue.
 - **Speed and limits (#40–#45, #56–#62):** the rules are indexed by the function heads their patterns need. SymJ's own computations stop at the time limit (`SymJ.with_time_limit`). A precompile workload was added. Integrands are remembered within one integration, and the cycle test works up to constant factors. A failed `Condition` is a value, not an exception, and polynomial coefficients are cached.
 - **Checker (#41, #51):** large `cancel`/`expand` calls are skipped, and a float disagreement is confirmed in exact arithmetic.
@@ -12,6 +12,14 @@ The sections below are as of 2026-11-28 (with a note from 2026-12-04). Since the
 - **`ExpandIntegrand` and inert trig (#54, #55, #64, #68, #69, #73, #75, #76):** partial fractions of rational factors, over the roots of quadratics and binomials, in a trig function, and in xⁿ for a symbolic n (RUBI's `SmartApart`). Also `DeactivateTrig`/`FixInertTrigFunction` and `UnifyInertTrigFunction`. `exp` of x no longer counts as rational in x, and a factored form is kept when nothing splits.
 
 **Full suite after #76** (7,870 problems, 15 s each): 7,078 verified, 710 unevaluated, 7 timeout, 61 wrong, 14 error. The `wrong` count differs from the 3 shown in #75's table. The cause was not checked, but it is the same on both sides of each comparison.
+
+**#78–#81: the wrong answers.** Each wrong answer was traced to its first bad step with `notes/harness/dbgsteps.jl`, which checks every rule application of one problem with `_verify`.
+- **#78:** inert-trig rules are tried only on integrands RUBI deactivates (`FunctionOfTrigOfLinearQ`). 61 → 26 wrong.
+- **#79:** 4.1.0.2 #16, `Int[(a sec)^m (b tan)^n]`, has `b` in neither its guard nor its result. That's right only for `b = 1`, the only value Mathematica's normal forms give it. Here `b` took the rest of the product. A `HOST_GUARDS` entry adds `EqQ[b, 1]`. 26 → 4 wrong. Reported as OSR issue #21, which also lists the rules that a scan found with the same flaw: 4.1.9 #43/#44/#47/#48 (`n2` not tied to `2n`) and 8.1 #69 (`h` unused).
+- **#80 (checker):** when `_const_diff` fails, it is tried again with only the x at which the integrand is real. Answers with inverse functions can differ from RUBI's by a constant that changes where the function leaves its real domain (5.1.4a #200, 7.2.4b #26, 7.3.2 #95).
+- **#81:** an integrand with non-integer powers of two proportional linear factors (`√(1-cx)·√(cx-1)`) goes to 1.4.1 #74/#75 first. Those rules load after 1.1.1.x, whose rules assume `b c - a d ≠ 0`; 1.1.1.3 #71 had given an answer with derivative 0 (7.2.5 #71).
+
+**Full suite after #81:** 7,138 verified, 712 unevaluated, 7 timeout, 0 wrong, 14 error. This comes from the per-PR runs: #81's run had 3 wrong, and those are the three cases #80 fixes. It was not rerun as one suite.
 
 **Still skipped at load:** 45 rules (`R.skipped`). The largest groups are `InertTrigFreeQ` (9), `Integral` (8), the `PowerOfLinear*` family (6), `Discriminant`/`InverseFunctionOfLinear`/`SubstForInverseFunction` (4), and `pat(::Float64)` (3). The rest are `Root`, `ExpandLinearProduct`, `C`, `Expon` in a `MatchQ` pattern, `SubstPower`, `SplitProduct`/`SumBaseQ`, `Factorial`, `RationalFunctionExponents` and `FunctionExpand`.
 
