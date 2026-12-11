@@ -1196,3 +1196,20 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "derivatives of symbolic and negative order" begin
+    X = S.X
+    @syms m
+    f = SymJ.SymFunction(:f)
+    d = S._fderiv(f, m, X)                                 # f^(m)(x)
+    @test S._fderiv_parts(d) !== nothing && isequal(S._fderiv_parts(d)[1], m)
+    @test isequal(diff(d, X), S._fderiv(f, m + 1, X))
+    @test isequal(diff(S._fderiv(f, -1, X), X), f(X))      # f^(-1), an antiderivative
+    @test isequal(S._fderiv(f, Sym(2), X), diff(f(X), X, 2))
+    # read from OSR: Derivative[m][f][x], and 8.10 #80 integrated and checked
+    u = S.read_osr(Any["Apply", Any["Apply", Any["Derivative", "m"], Any["List", "f"]], Any["List", "x"]])
+    @test isequal(u, d)
+    R = S.load_rules()
+    t = only(filter(x -> x["id"] == 80, S.JSON.parsefile(joinpath(S.rules_dir(), "tests/8-special/8.10-Formal-derivatives.json"))["tests"]))
+    @test first(S._run_problem(t["expression"], R, 30.0; expected = t["expected_result"])) === :verified
+end

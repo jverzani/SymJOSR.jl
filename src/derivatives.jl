@@ -6,6 +6,11 @@
 # In SymJ f(x) is a function node of an unknown function, SymFunction(:f)(x), and its
 # n-th derivative is n nested Derivative(…, x) nodes; at an argument a that is not a
 # symbol, Derivative(f^(n-1)(t), t, a) (SymDerivative).
+#
+# An order that is not a nonnegative integer (Derivative[n][f][x] with n a symbol, and
+# Mathematica's Derivative[-k][f], the k-th repeated antiderivative) is one node ∂f(n, a)
+# of a function registered for f: its derivative in a is ∂f(n + 1, a), and it becomes the
+# nested form above when n is an integer >= 0 (∂f(-1, x)' is f(x)).
 
 using SymJ: SymFunction, SymDerivative
 
@@ -15,7 +20,7 @@ struct DerivOp
 end
 struct DerivFn
     f::SymFunction
-    n::Int
+    n::Any                   # an Int >= 0, or a Sym (a symbol, or a negative integer)
 end
 
 _symfunction(f::SymFunction) = f
@@ -27,8 +32,29 @@ FUNCS["Derivative"] = n -> DerivOp(n)
 
 # f^(n)(u): f(u) for n = 0
 function _fderiv(f::SymFunction, n::Int, u)
+    n < 0 && return apply_function(_order_fn(f), Sym[Sym(n), _s(u)])
     n == 0 ? f(_s(u)) : SymDerivative(f, n)(_s(u))
 end
+function _fderiv(f::SymFunction, n, u)
+    n = _s(n)
+    _isinteger(n) && return _fderiv(f, Int(_rat(n)), u)
+    apply_function(_order_fn(f), Sym[n, _s(u)])
+end
+
+# ∂f, the function of f^(n)(a) with an order n that is not a nonnegative integer
+const _ORDER_FNS = Dict{Symbol,Symbol}()          # ∂f => f
+function _order_fn(f::SymFunction)
+    nm = Symbol("∂", f.name)
+    haskey(_ORDER_FNS, nm) && return nm
+    SymJ.register_function!(nm;
+        eval = as -> (length(as) == 2 && _isinteger(as[1]) && _rat(as[1]) >= 0) ? _fderiv(f, Int(_rat(as[1])), as[2]) : nothing,
+        diff = (as, i) -> i == 2 ? _fderiv(f, as[1] + 1, as[2]) : nothing)
+    _ORDER_FNS[nm] = f.name
+    nm
+end
+# (n, f) for u = ∂f(n, a), else nothing
+_order_parts(u::Sym) = (u.kind == SymJ.FN && haskey(_ORDER_FNS, u.name) && length(u.args) == 2) ?
+    (u.args[1], SymFunction(_ORDER_FNS[u.name])) : nothing
 
 # Apply[h, {args…}], h[args…] with h a value: a bound head, Derivative[n], Derivative[n][f]
 SPECIAL["Apply"] = function (as, c::Ctx)
@@ -39,8 +65,8 @@ SPECIAL["Apply"] = function (as, c::Ctx)
     if h isa DerivOp
         length(vs) == 1 || throw(OSRError("Derivative: one function"))
         n = h.n
-        (n isa Sym && _isinteger(n) && n >= 0) || throw(OSRError("Derivative: order $n"))
-        return DerivFn(_symfunction(vs[1]), Int(n))
+        n isa Sym || throw(OSRError("Derivative: order $n"))
+        return DerivFn(_symfunction(vs[1]), _isinteger(n) && n >= 0 ? Int(_rat(n)) : n)
     elseif h isa DerivFn
         length(vs) == 1 || throw(OSRError("Derivative: functions of one argument"))
         return _fderiv(h.f, h.n, vs[1])
@@ -92,9 +118,11 @@ _unknown_fn(u::Sym) = u.kind == SymJ.FN && !haskey(SymJ.FUNCTION_RULES, u.name) 
     !(u.name in _INERT_FNS)
 const _INERT_FNS = Set{Symbol}([values(FUNCTION_NAMES)..., :Int, :Unintegrable, :CannotIntegrate])
 
-# (n, f) for u = f^(n)(x), n ≥ 1, f unknown, else nothing
+# (n, f) for u = f^(n)(x), n ≥ 1 or an order ∂f(n, x) has, f unknown, else nothing
 function _fderiv_parts(u)
     u isa Sym || return nothing
+    o = _order_parts(u)
+    o === nothing || return isequal(u.args[2], X) ? o : nothing
     n = 0
     while u.kind == SymJ.FN && u.name === :Derivative && length(u.args) == 2 && isequal(u.args[2], X)
         u, n = u.args[1], n + 1
@@ -131,14 +159,27 @@ end
 # t -> exp(t/(k + 1)) + t^2/(k + 3) + k + 1; Derivative nodes are evaluated again. Gives
 # (u, r) unchanged when u has none. (Only u's: an inert function of an answer, AppellF1,
 # is not to be replaced.)
+#
+# With an order ∂f(n, a) in u or r (n a symbol, or negative), a sum of exponentials
+# instead, whose derivative of any order has a closed form: the k-th function is
+# t -> exp(t/(k + 1)) + 2 exp(t/(k + 3)), and its n-th derivative
+# (k + 1)^-n exp(t/(k + 1)) + 2 (k + 3)^-n exp(t/(k + 3)) (for n < 0, an antiderivative).
 function _concrete_functions(u::Sym, r::Sym)
     names = sort!(collect(_unknown_names!(Set{Symbol}(), u)))
     isempty(names) && return u, r
-    fs = Dict(nm => (k = i; a -> exp(a / (k + 1)) + a^2 / (k + 3) + (k + 1)) for (i, nm) in enumerate(names))
+    if _has_order(u) || _has_order(r)
+        fs = Dict(nm => (k = i; (a, n = 0) -> (Sym(k + 1))^(-n) * exp(a / (k + 1)) + 2 * (Sym(k + 3))^(-n) * exp(a / (k + 3)))
+                  for (i, nm) in enumerate(names))
+    else
+        fs = Dict(nm => (k = i; a -> exp(a / (k + 1)) + a^2 / (k + 3) + (k + 1)) for (i, nm) in enumerate(names))
+    end
     _with_functions(u, fs), _with_functions(r, fs)
 end
+_has_order(u::Sym) = _order_parts(u) !== nothing || any(_has_order, u.args) || any(_has_order, u.exps)
 function _unknown_names!(out, u::Sym)
     _unknown_fn(u) && push!(out, u.name)
+    o = _order_parts(u)
+    o === nothing || push!(out, o[2].name)
     foreach(a -> _unknown_names!(out, a), u.args)
     foreach(a -> _unknown_names!(out, a), u.exps)
     out
@@ -147,6 +188,10 @@ function _with_functions(u::Sym, fs)
     isempty(u.args) && return u
     if u.kind == SymJ.FN
         as = Sym[_with_functions(a, fs) for a in u.args]
+        o = _order_parts(u)
+        if o !== nothing && haskey(fs, o[2].name)
+            return fs[o[2].name](as[2], as[1])
+        end
         F = get(fs, u.name, nothing)
         F === nothing || return F(only(as))
         u.name === :Derivative && return _derivative_of(as)
