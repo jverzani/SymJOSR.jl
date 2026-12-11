@@ -24,6 +24,19 @@ SPECIAL["Int"] = (as, c) -> begin
 end
 # IntHide[u, x]: Int, with its steps hidden when RUBI shows steps
 SPECIAL["IntHide"] = SPECIAL["Int"]
+# IntegralFreeQ[u]: u has no integral left. Its argument is an IntHide in 3.3 #50 (the
+# integral tried first): an Unintegrable there makes it false, where in a guard it would
+# stop the whole integration (guards_hold rethrows GiveUp).
+SPECIAL["IntegralFreeQ"] = function (as, c::Ctx)
+    length(as) == 1 || throw(OSRError("IntegralFreeQ: arity"))
+    v = try
+        ev(as[1], c)
+    catch err
+        err isa GiveUp && !err.limit && return false
+        rethrow()
+    end
+    !(v isa Sym && _has_int(v))
+end
 
 # substitution: Subst[u, x, v] and Subst[u, x -> v]
 FUNCS["Rule"] = (a, b) -> (_s(a) => _s(b))
@@ -77,10 +90,60 @@ FUNCS["DeactivateTrig"] = (u, x = nothing) -> _s(u)
 FUNCS["Numerator"] = u -> numerator(_s(u))
 FUNCS["Denominator"] = u -> denominator(_s(u))
 function _simplify_integrand(u)
+    w = _simplify_integrand1(u)
+    # the trig functions of v + k π/2 as functions of v, when that is simpler: otherwise
+    # DeactivateTrig's forms are kept (always unshifting made 4.2.9 #8's tan(x/2) trials
+    # of 4.7.5 #72 four times as long)
+    u2 = _unshift_trig(u)
+    isequal(u2, u) && return w
+    w2 = _simplify_integrand1(u2)
+    leafcount(w2) < leafcount(w) ? w2 : w
+end
+function _simplify_integrand1(u)
     v = cancel(u)
     w = leafcount(v) <= leafcount(u) ? v : u
     _has_sin_cos(w) ? _trig_ratios(w) : w
 end
+# Trig functions of v + k π/2 as functions of v, when v is the argument of another trig
+# function of u and they are not in a sum: DeactivateTrig writes cos(x) as sin(x + π/2),
+# and 3.5 #41 (by parts) then had cot(x + π/2) tan(x), which is -tan(x)^2, for
+# log(cos(x)) sec(x)^2 (3.5 #182)
+const _QUARTER = Dict(:sin => (:cos, 1), :cos => (:sin, -1), :tan => (:cot, -1), :cot => (:tan, -1),
+    :sec => (:csc, -1), :csc => (:sec, 1))
+function _quarter_shift(w)
+    w.kind == SymJ.ADD || return nothing
+    for t in _terms(w)
+        r = t / SymJ.PI
+        (_isrational(r) && _isinteger(2r) && !iszero(r)) || continue
+        return (w - t, Int(_rat(2r)))
+    end
+    nothing
+end
+function _unshift_trig(u)
+    (u isa Sym && _has_trig_function(u)) || return u
+    args = Set(a.args[1] for a in _trig_fns!(Sym[], u))
+    function un(e)
+        e isa Sym || return e
+        if e.kind == SymJ.FN && haskey(_QUARTER, e.name) && length(e.args) == 1
+            q = _quarter_shift(e.args[1])
+            if q !== nothing && q[1] in args
+                v, k = q
+                f, s = e.name, 1
+                for _ in 1:mod(k, 4)
+                    g, c = _QUARTER[f]
+                    f, s = g, s * c
+                end
+                return s * apply_function(f, Sym[v])
+            end
+        end
+        # not inside a sum: DeactivateTrig puts a + b cos(x) as a + b sin(x + π/2) on purpose
+        (isempty(e.args) || e.kind == SymJ.ADD) ? e : SymJ._rw_parts(un, e)
+    end
+    un(u)
+end
+_trig_fns!(out, u) = (u isa Sym && (u.kind == SymJ.FN && haskey(_QUARTER, u.name) && length(u.args) == 1 ? push!(out, u) :
+    (foreach(a -> _trig_fns!(out, a), u.args); foreach(a -> _trig_fns!(out, a), u.exps))); out)
+_has_trig_function(u) = !isempty(_trig_fns!(Sym[], u))
 _has_sin_cos(u) = u isa Sym && ((u.kind == SymJ.FN && (u.name === :sin || u.name === :cos)) ||
     any(_has_sin_cos, u.args) || any(_has_sin_cos, u.exps))
 
@@ -124,16 +187,64 @@ function _expand_linear_product(u::Sym)
     fs = _factors(u)
     i = findfirst(f -> f.kind == SymJ.POW && FUNCS["LinearQ"](f.args[1], X) && _free(f.args[2], X) &&
                        !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0), fs)
-    i === nothing && return nothing
+    i === nothing && return _expand_log_linear_product(u, fs)
     w, n = fs[i].args
     P = prod(fs[j] for j in eachindex(fs) if j != i; init = SymJ.ONE)
+    ps = _linear_powers(P, w)
+    ps === nothing && return nothing
+    sum((ps[k+1] * w^(n + k) for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
+end
+# the polynomial P(x) as Σ p_k w^k, w = c + d x linear with c ≠ 0: [p_0, p_1, ...], or nothing
+function _linear_powers(P::Sym, w::Sym)
     (_free(P, X) || !FUNCS["PolyQ"](P, X)) && return nothing
     c, d = FUNCS["Coefficient"](w, X, Sym(0)), FUNCS["Coefficient"](w, X, Sym(1))
     iszero(c) && return nothing          # (d x)^n P(x): plain expansion does it
     y = Sym(:𝓎)
     ps = _coeffs(subs(expand(P), X => (y - c) / d), y)
     (ps === nothing || any(p -> has(p, y) || has(p, X), ps)) && return nothing
-    sum((ps[k+1] * w^(n + k) for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
+    ps
+end
+# RUBI's ExpandIntegrand[u (a + b Log[c (d (e + f x)^p)^q])^n, x], u a polynomial:
+# ExpandLinearProduct, u in powers of e + f x, each term with the power of the sum, so
+# that x (a + b log(c (d + e x)^n))^(5/2) is (d + e x)/e (...)^(5/2) - d/e (...)^(5/2) and
+# each has its rule (3.3 #13, then the substitution x -> d + e x).
+function _linear_in_log!(out, u)
+    u isa Sym || return out
+    if u.kind == SymJ.FN && u.name === :log && length(u.args) == 1
+        _linear_parts!(out, u.args[1])
+    else
+        foreach(a -> _linear_in_log!(out, a), u.args)
+        foreach(a -> _linear_in_log!(out, a), u.exps)
+    end
+    out
+end
+function _linear_parts!(out, u)
+    u isa Sym && has(u, X) || return out
+    if FUNCS["LinearQ"](u, X)
+        push!(out, u)
+    else
+        foreach(a -> _linear_parts!(out, a), u.args)
+        foreach(e -> has(e, X) && push!(out, e), u.exps)    # x in an exponent: not of this form
+    end
+    out
+end
+function _expand_log_linear_product(u::Sym, fs)
+    # (a + b log(...))^n, or log(...)^n itself (x/log(c (a + b x)), from 3.4 #123)
+    logbase(B) = B.kind == SymJ.ADD ? any(t -> has(t, X) && !isempty(_linear_in_log!(Sym[], t)), _terms(B)) :
+                 B.kind == SymJ.FN && B.name === :log && !isempty(_linear_in_log!(Sym[], B))
+    i = findfirst(f -> f.kind == SymJ.POW && _free(f.args[2], X) &&
+                       !(_isinteger(f.args[2]) && _rat(f.args[2]) >= 0) && logbase(f.args[1]), fs)
+    i === nothing && return nothing
+    base = fs[i].args[1]
+    ls = unique(_linear_in_log!(Sym[], base))
+    (length(ls) == 1 && (base.kind != SymJ.ADD || all(t -> !has(t, X) || !isempty(_linear_in_log!(Sym[], t)), _terms(base)))) || return nothing
+    # x only in the logs' arguments, through the one linear w
+    w = only(ls)
+    has(subs(base, w => Sym(:𝓌)), X) && return nothing
+    P = prod(fs[j] for j in eachindex(fs) if j != i; init = SymJ.ONE)
+    ps = _linear_powers(P, w)
+    (ps === nothing || length(ps) < 2) && return nothing
+    sum((ps[k+1] * w^k * fs[i] for k in 0:length(ps)-1 if !iszero(ps[k+1])); init = SymJ.ZERO)
 end
 
 # ExpandIntegrand[u, x], ExpandIntegrand[u, v, x]: a sum of simpler terms. RUBI's has
@@ -168,8 +279,33 @@ function _expand_integrand(u::Sym)
     # sin(x)/x + sin(x)/(x + 1), each a rule's integrand
     v = _expand_rational_factors(u)
     v === nothing || return v
+    v = _apart_kernel(u)
+    v === nothing || return v
     v = _apart_power(u)
     v === nothing ? expand(u) : v
+end
+# RUBI's SmartApart is Mathematica's Apart[u] with no variable given, for which a trig
+# function is a variable: sin(x)^2/(b + a sin(x))^2 is 1/a^2 - 2b/(a^2 (b + a sin(x))) +
+# b^2/(a^2 (b + a sin(x))^2), each with its rule (4.5.10 #12 gives Int[ExpandIntegrand[(c +
+# d x)^m, sin^2/(b + a sin)^2, x]], and 4.1.10 has rules for (c + d x)^m/(a + b sin)^n).
+# For a rational function of one trig function with it in the denominator. i is a symbol
+# for apart, which does not factor over the Gaussian rationals: x^2/(a x + i b)^2, from
+# sinh^2/(b + a sinh)^2, stayed whole (the partial fractions hold for any value of it).
+const _IOTA = SymJ.Sym(:ι)
+function _apart_kernel(u::Sym)
+    ks = unique(_trig_kernels!(Sym[], u))
+    length(ks) == 1 || return nothing
+    w = subs(u, only(ks) => _KERNEL)
+    has(w, X) && return nothing
+    w = subs(w, _KERNEL => X)
+    (_is_rational_in_x(w) && has(SymJ.numer_denom(w)[2], X)) || return nothing
+    cx = _has_imaginary(w)
+    cx && (w = subs(w, Sym(im) => _IOTA))
+    v = try apart(w, X) catch; return nothing end
+    v.kind == SymJ.ADD || return nothing
+    cx && (v = subs(v, _IOTA => Sym(im)))
+    v.kind == SymJ.ADD || return nothing
+    subs(v, X => only(ks))
 end
 # RUBI's SmartApart is Mathematica's Apart[u] with no variable given, for which x^n, n a
 # symbol, is a variable: 1/((a + c x^(2n)) (d + e x^n)) is e^2/((c d^2 + a e^2) (d +
@@ -467,3 +603,37 @@ FUNCS["DerivativeDivides"] = function (y, u, x)
     q = cancel(q)
     _free(q, x) ? q : false
 end
+
+# FunctionOfLog[u, x]: {f(x), a x^n, n} when u is f(log(a x^n)) (every log in u of the one
+# a x^n, x nowhere else), else False. 3.5 #44 then substitutes x -> log(a x^n):
+# Int[log(d + e log(x))/x] (by parts in 3.1.5 #51, for 3.1.5 #173).
+struct _NotLog <: Exception end
+function _function_of_log(u::Sym)
+    T = Sym(:𝓁)
+    v = Ref{Any}(nothing)
+    function rec(e)
+        (e isa Sym && has(e, X)) || return e
+        isequal(e, X) && throw(_NotLog())
+        if e.kind == SymJ.FN
+            e.name in (:Int, :D) && throw(_NotLog())
+            if e.name === :log && length(e.args) == 1
+                a = e.args[1]
+                m = FUNCS["NonfreeFactors"](a, X)
+                if isequal(m, X) || (m.kind == SymJ.POW && isequal(m.args[1], X) && !has(m.args[2], X))
+                    v[] === nothing ? (v[] = a) : (isequal(v[], a) || throw(_NotLog()))
+                    return T
+                end
+            end
+        end
+        isempty(e.args) && throw(_NotLog())
+        SymJ._rw_parts(rec, e)
+    end
+    f = try rec(u) catch err; err isa _NotLog ? (return false) : rethrow() end
+    v[] === nothing && return false
+    m = FUNCS["NonfreeFactors"](v[], X)
+    Any[subs(f, T => X), v[], isequal(m, X) ? SymJ.ONE : m.args[2]]
+end
+FUNCS["FunctionOfLog"] = (u, x) -> _function_of_log(_s(u))
+# HasLogQ[u, x]: u has a log of something in x (ours: 3.5 #44's quick test)
+_has_log(u) = u isa Sym && ((u.kind == SymJ.FN && u.name === :log && has(u, X)) || any(_has_log, u.args) || any(_has_log, u.exps))
+FUNCS["HasLogQ"] = (u, x) -> _has_log(_s(u))

@@ -1010,6 +1010,24 @@ end
     @test r !== nothing && S._verify(r, u)
 end
 
+@testset "ExpandIntegrand: partial fractions in a trig function (SmartApart)" begin
+    X = S.X
+    @syms a b c d e f
+    EI = S.FUNCS["ExpandIntegrand"]
+    s = sin(f * X + e)
+    w = EI(d * X + c, s^2 / (b + a * s)^2, X)
+    @test w.kind == SymJ.ADD && length(S._terms(w)) >= 3 && abs(S._value_at(w - (d * X + c) * s^2 / (b + a * s)^2, X)) < 1e-10
+    # complex coefficients (a hyperbolic function as a trig one): i is kept as a symbol in apart
+    v = sin(im * X)^2 / (im * b + a * sin(im * X))^2
+    w = S._apart_kernel(v)
+    @test w !== nothing && abs(S._value_at(w - v, X)) < 1e-10
+    # 4.5.10 #41, 6.6.2 #48 (4.5.10 #12: Int[ExpandIntegrand[(c + d x)^m, sin^2/(b + a sin)^2, x]])
+    for u in ((d * X + c) / (a + b * sec(f * X + e))^2, X / (a + b * csch(d * sqrt(X) + c))^2)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "TrigSimplify, InertTrigQ; 4.7.5's tan(v/2) substitution" begin
     X = S.X
     @syms a b
@@ -1052,6 +1070,34 @@ end
     @test S._apart_power(1 / (a + c * X^2)) === nothing        # numeric exponents: apart does it
     # 1.2.3.3 #45, #54 (1.2.3.3 #23 and #33: Int[ExpandIntegrand[(d + e x^n)^q (a + c x^(2n))^p, x]])
     for u in (v, (e * X^n + d)^2 / (c * X^(2n) + a)^3)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
+@testset "logs: IntegralFreeQ, FunctionOfLog, ExpandIntegrand in powers of the log's linear argument" begin
+    X = S.X
+    @syms a b c d e f g m n p q
+    # ExpandIntegrand[(f + g x) (a + b log(c (d + e x)^n))^(5/2), x]: in powers of d + e x
+    L = (a + b * log(c * (e * X + d)^n))^(5 // 2)
+    w = S.FUNCS["ExpandIntegrand"]((g * X + f) * L, X)
+    @test w.kind == SymJ.ADD && all(t -> !isequal(S.FUNCS["NonfreeFactors"](t, X) / L, X), S._terms(w))
+    @test isequal(expand(w - (g * X + f) * L), SymJ.ZERO) || abs(S._value_at(w - (g * X + f) * L, X)) < 1e-10
+    # 3.1.5 #238, 3.3 #416 (3.3 #50: log(c (d x^m)^n) as log(c d^n x^(m n))); 3.3 #118, #105
+    for u in ((a + b * log(c * (d * X^m)^n))^2 * (e * X)^q, 1 / (a + b * log(c * (d * (f * X + e)^m)^n))^(5 // 2),
+              L * (g * X + f), sqrt(a + b * log(c * (e * X + d)^n)) * (g * X + f)^2)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+    # FunctionOfLog: {f(x), a x^n, n}, or false
+    w = S.FUNCS["FunctionOfLog"](log(d + e * log(f * X^m)), X)
+    @test w isa AbstractVector && isequal(w[1], log(d + e * X)) && isequal(w[2], f * X^m) && isequal(w[3], m)
+    @test S.FUNCS["FunctionOfLog"](X * log(X), X) === false
+    # cot(x + π/2) tan(x) is -tan(x)^2 in SimplifyIntegrand
+    @test isequal(S.FUNCS["SimplifyIntegrand"](cot(X + SymJ.PI / 2) * tan(X), X), -tan(X)^2)
+    # 3.5 #182 (by parts, then SimplifyIntegrand), 3.1.5 #173 (by parts, then FunctionOfLog)
+    # 3.4 #123: x/log(c (a + b x)) after x -> x^2, a power of the log itself in powers of a + b x
+    for u in (log(cos(X)) * sec(X)^2, (a + b * log(c * X^n)) / ((d + e * log(f * X^m)) * X), X^3 / log(c * (b * X^2 + a)))
         r = S.integrate(u, X; timeout = 120)
         @test r !== nothing && S._verify(r, u)
     end
