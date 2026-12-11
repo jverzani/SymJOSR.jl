@@ -241,7 +241,7 @@ end
     D(n, h) = Any["Apply", Any["Apply", Any["Derivative", n], Any["List", h]], Any["List", "x"]]
     @test isequal(S.read_osr(D(2, "f")), diff(f(X), X, 2))
     @test isequal(S.read_osr(Any["Multiply", D(1, "f"), Any["g", "x"]]), fp * g(X))
-    @test_throws S.OSRError S.read_osr(D("n", "f"))       # a symbolic order: not supported
+    @test isequal(S.read_osr(D("n", "f")), S._fderiv(f, SymJ.Sym(:n), X))   # a symbolic order: ∂f(n, x)
     # 9.1's rules: the product and quotient rules, read backwards
     # (a sum is integrated term by term first, by 1.4.1, as in RUBI: f'g - fg' stays)
     @test S.integrate(fp * g(X) - f(X) * gp, X; rules = R) === nothing
@@ -1194,6 +1194,20 @@ end
     for u in (cos(tanh(X)), cos(tanh(a + b * X))^2, cos(coth(X)))
         r = S.integrate(u, X; timeout = 60)
         @test r !== nothing && S._verify(r, u)
+    end
+end
+
+@testset "GeneralizedTrinomialQ of a polynomial not written as a sum of monomials" begin
+    X = S.X
+    F = S.FUNCS
+    u = 1 - (1 - X^2)^3                                   # 3x^2 - 3x^4 + x^6
+    @test F["GeneralizedTrinomialQ"](u, X)
+    @test !F["GeneralizedTrinomialMatchQ"](u, X)          # so 1.4.2 #26 expands it
+    @test F["GeneralizedTrinomialMatchQ"](expand(u), X)
+    # 1.2.4.2 #125, #128 and Charlwood #44
+    for f in (1 / sqrt(u), sqrt(u), sin(X) / sqrt(1 - sin(X)^6))
+        r = S.integrate(f, X; timeout = 60)
+        @test r !== nothing && S._verify(r, f)
     end
 end
 
