@@ -1,0 +1,134 @@
+1.1.2.4-(e-x)^m-(a+b-x^2)^p-(c+d-x^2)^q.json #31	MethodError: no method matching pat(::Float64)	["Multiply",["Power",["Multiply","e.","x_"],"m."],["Power",["Multiply","b.",["Power","x_",2.0]],"p_"],["Power",["Add","c_",["Multiply","d.",["Power","
+1.1.2.4-(e-x)^m-(a+b-x^2)^p-(c+d-x^2)^q.json #32	MethodError: no method matching pat(::Float64)	["Multiply",["Power",["Multiply","e_","x_"],"m_"],["Power",["Multiply","b.",["Power","x_",2.0]],"p_"],["Power",["Add","c_",["Multiply","d.",["Power","
+1.1.2.6-(g-x)^m-(a+b-x^2)^p-(c+d-x^2)^q-(e+f-x^2)^r.json #2	MethodError: no method matching pat(::Float64)	["Multiply",["Power",["Multiply","g.","x_"],"m."],["Power",["Multiply","b.",["Power","x_",2.0]],"p."],["Power",["Add","c.",["Multiply","d.",["Power","
+1.1.2.8-(e-x)^m-(c+d-x)^n-(a+b-x^2)^p.json #189	unsupported: Binomial	𝓍 ^ ~(!m) * (~c + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~n * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~p
+1.1.2.8-(e-x)^m-(c+d-x)^n-(a+b-x^2)^p.json #190	unsupported: Binomial	(~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~m * (~c + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~n * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~p
+1.1.3.1-(a+b-x^n)^p.json #53	unsupported: SplitProduct, SumBaseQ	1 * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ 4) ^ -1
+1.1.3.2-(c-x)^m-(a+b-x^n)^p.json #89	unsupported: SplitProduct, SumBaseQ	𝓍 ^ 2 * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ 4) ^ -1
+1.2.1.1-(a+b-x+c-x^2)^p.json #15	unsupported: PerfectSquareQ	(~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~p
+1.2.1.1-(a+b-x+c-x^2)^p.json #4	unsupported: PerfectSquareQ	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~p
+1.2.1.1-(a+b-x+c-x^2)^p.json #16	unsupported: PerfectSquareQ	1 * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ -1
+1.2.1.2-(d+e-x)^m-(a+b-x+c-x^2)^p.json #18	unsupported: ExpandLinearProduct	(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~m * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~p
+1.4.1-Algebraic-function-simplification.json #68	unsupported: MatchQ pattern: OSRError: pattern: unsupported head Expon	~(!(u::SymJOSR._isnonzero)) * ~Px
+1.4.1-Algebraic-function-simplification.json #86	unsupported: MonomialQ, u	(~Px) ^ ~(!p) * ~(!(Fx::SymJOSR._isnonzero))
+1.4.1-Algebraic-function-simplification.json #87	unsupported: u	(~(!(a::SymJOSR._isnonzero)) * 𝓍 ^ ~(!r) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!s)) ^ ~(!p) * ~(!(Fx::SymJOSR._isnonzero))
+1.4.1-Algebraic-function-simplification.json #88	unsupported: u	(~(!(a::SymJOSR._isnonzero)) * 𝓍 ^ ~(!r) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!s) + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ ~(!t)) ^ ~(!p) * ~(!(Fx::SymJOS
+1.4.1-Algebraic-function-simplification.json #89	unsupported: u	(~(!(a::SymJOSR._isnonzero)) * 𝓍 ^ ~(!r) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!s) + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ ~(!t) + ~(!(d::SymJOSR._isnonze
+1.4.1-Algebraic-function-simplification.json #95	unsupported: SubstPower	𝓍 ^ ~m * ~Fx
+1.4.1-Algebraic-function-simplification.json #121	unsupported: MatchQ pattern: OSRError: pattern: unsupported head Expon	~(!(u::SymJOSR._isnonzero)) * ~Px
+1.2.1.9-P(x)-(a+b-x+c-x^2)^p-(d+e-x+f-x^2)^q.json #22	unsupported: C	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * ~u + ~(!(c::SymJOSR._isnonzero)) * (~u) ^ 2) ^ ~(!p) * (~(!d) + ~(!(e::SymJOSR._isnonzero)) * ~u + ~(!(f::SymJO
+1.2.1.9-P(x)-(a+b-x+c-x^2)^p-(d+e-x+f-x^2)^q.json #25	unsupported: C	(~(!a) + ~(!(c::SymJOSR._isnonzero)) * (~u) ^ 2) ^ ~(!p) * (~(!d) + ~(!(e::SymJOSR._isnonzero)) * ~u + ~(!(f::SymJOSR._isnonzero)) * (~u) ^ 2) ^ ~(!q)
+1.2.3.6-P(x)-(d-x)^m-(a+b-x^n+c-x^(2-n))^p.json #12	unsupported: RationalFunctionExpand	(~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * ~Pq * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n) + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n2)) ^ -1
+1.2.3.5-P(x)-(a+b-x^n+c-x^(2-n))^p.json #11	unsupported: RationalFunctionExpand	~Pq * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n) + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n2)) ^ -1
+1.1.4.4-P(x)-(c-x)^m-(a-x^j+b-x^n)^p.json #2	unsupported: Quotient	(~c * 𝓍) ^ ~(!m) * ~Pq * (~(!(a::SymJOSR._isnonzero)) * 𝓍 ^ ~(!j) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~n) ^ ~p
+1.1.4.4-P(x)-(c-x)^m-(a-x^j+b-x^n)^p.json #5	unsupported: Quotient	(~c * 𝓍) ^ ~m * ~Pq * (~(!(a::SymJOSR._isnonzero)) * 𝓍 ^ ~(!j) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~n) ^ ~p
+1.3.3-P(x)^p.json #19	unsupported: PolyGCD	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p * (~Qx) ^ ~q
+1.3.3-P(x)^p.json #20	unsupported: PolyGCD	~(!(u::SymJOSR._isnonzero)) * ~Px * (~Qx) ^ ~q
+1.3.3-P(x)^p.json #7	unsupported: MonomialQ	(~Pn) ^ ~(!p) * ~Qx
+1.3.3-P(x)^p.json #8	unsupported: Factor	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p
+1.3.3-P(x)^p.json #9	unsupported: Factor	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p
+1.3.3-P(x)^p.json #10	unsupported: Factor	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p
+1.3.3-P(x)^p.json #11	unsupported: Factor	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p
+1.3.3-P(x)^p.json #12	unsupported: Factor	~(!(u::SymJOSR._isnonzero)) * (~Px) ^ ~p
+1.3.3-P(x)^p.json #15	unsupported: MonomialQ	(~Px) ^ ~p * ~(!(Fx::SymJOSR._isnonzero))
+1.3.2-u-(a+b-x+c-x^2+d-x^3+e-x^4)^p.json #4	unsupported: Root	~(!(Px::SymJOSR._isnonzero)) * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2 + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ 3 + ~(!
+1.3.2-u-(a+b-x+c-x^2+d-x^3+e-x^4)^p.json #5	unsupported: Root	~(!(Px::SymJOSR._isnonzero)) * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ 3 + ~(!(e::SymJOSR._isnonzero)) * 𝓍 ^ 4) ^ ~p
+2.1-(c+d-x)^m-(a+b-(F^(g-(e+f-x)))^n)^p.json #11	unsupported: NormalizePowerOfLinear, PowerOfLinearMatchQ, PowerOfLinearQ	(~u) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * ((~F) ^ (~(!(g::SymJOSR._isnonzero)) * ~v)) ^ ~(!n)) ^ ~(!p)
+2.1-(c+d-x)^m-(a+b-(F^(g-(e+f-x)))^n)^p.json #14	unsupported: NormalizePowerOfLinear, PowerOfLinearMatchQ, PowerOfLinearQ	(~u) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * ((~F) ^ (~(!(g::SymJOSR._isnonzero)) * ~v)) ^ ~(!n)) ^ ~(!p)
+2.3-Miscellaneous-exponentials.json #4	unsupported: NormalizePowerOfLinear, PowerOfLinearQ	~w * (~u) ^ ~(!m) * (~F) ^ (~(!(c::SymJOSR._isnonzero)) * ~v)
+2.3-Miscellaneous-exponentials.json #5	unsupported: NormalizePowerOfLinear, PowerOfLinearQ	~w * (~u) ^ ~(!m) * (~F) ^ (~(!(c::SymJOSR._isnonzero)) * ~v)
+2.3-Miscellaneous-exponentials.json #107	unsupported: NormalizePowerOfLinear, PowerOfLinearQ	~w * (~u) ^ ~(!m) * (~F) ^ (~(!(c::SymJOSR._isnonzero)) * ~v)
+2.3-Miscellaneous-exponentials.json #93	unsupported: FunctionExpand	(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~F) ^ (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~n)
+2.3-Miscellaneous-exponentials.json #29	unsupported: ExpandLinearProduct	~u * (~F) ^ (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~n)
+2.3-Miscellaneous-exponentials.json #30	unsupported: NormalizePowerOfLinear, PowerOfLinearMatchQ, PowerOfLinearQ	~(!(u::SymJOSR._isnonzero)) * (~F) ^ (~(!a) + ~(!(b::SymJOSR._isnonzero)) * ~v)
+2.3-Miscellaneous-exponentials.json #104	unsupported: Exponent	~(!(u::SymJOSR._isnonzero)) * (~F) ^ ~v * (~G) ^ ~w
+2.3-Miscellaneous-exponentials.json #106	unsupported: Exponent	(~F) ^ ~u * (~v) ^ ~(!n) * ~w
+3.3-u-(a+b-log(c-(d+e-x)^n))^p.json #50	unsupported: IntegralFreeQ	~(!(u::SymJOSR._isnonzero)) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (log)(~(!(c::SymJOSR._isnonzero)) * (~(!(d::SymJOSR._isnonzero)) * (~(!e) + ~(!(f
+3.4-u-(a+b-log(c-(d+e-x^m)^n))^p.json #30	unsupported: RationalFunctionExponents	(~Pq) ^ ~(!m) * (log)(~u)
+3.5-Miscellaneous-logarithms.json #44	unsupported: FunctionOfLog	~u
+4.1.5-trig^m-(a-cos+b-sin)^n.json #7	unsupported: Atan2	(~(!(a::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) + ~(!(b::SymJOSR._isnonzero)
+4.1.5-trig^m-(a-cos+b-sin)^n.json #8	unsupported: Atan2	(~(!(a::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) + ~(!(b::SymJOSR._isnonzero)
+4.1.6-(a+b-cos+c-sin)^n.json #4	unsupported: Atan2	1 * (sqrt)(~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) + ~(!(c::SymJ
+4.1.6-(a+b-cos+c-sin)^n.json #7	unsupported: Atan2	(sqrt)(~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) + ~(!(c::SymJOSR.
+4.1.6-(a+b-cos+c-sin)^n.json #8	unsupported: Atan2	(sqrt)(~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) + ~(!(c::SymJOSR.
+4.1.6-(a+b-cos+c-sin)^n.json #11	unsupported: Atan2	1 * (sqrt)(~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) + ~(!(c::SymJ
+4.1.6-(a+b-cos+c-sin)^n.json #12	unsupported: Atan2	1 * (sqrt)(~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) + ~(!(c::SymJ
+4.1.7-(d-trig)^m-(a+b-(c-sin)^n)^p.json #65	unsupported: Apart	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~m * (~a + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_s
+4.1.7-(d-trig)^m-(a+b-(c-sin)^n)^p.json #72	unsupported: Apart	(~(!(d::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tan))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍)) ^ ~m * (~a + ~(!(b::SymJOSR
+4.1.7-(d-trig)^m-(a+b-(c-sin)^n)^p.json #33	unsupported: Atan2	(~a + ~(!(b::SymJOSR._isnonzero)) * (~(!(c::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!e) + ~(!(f::SymJOSR._isnonzero
+4.1.9-trig^m-(a+b-sin^n+c-sin^(2-n))^p.json #3	unsupported: u	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n) + ~(!(c::Sym
+4.1.9-trig^m-(a+b-sin^n+c-sin^(2-n))^p.json #4	unsupported: u	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:cos))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n) + ~(!(c::Sym
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #3	pattern: unsupported head Complex	["Multiply",["sin",["Add","e.",["Multiply","f.",["Complex",0,"fz_"],"x_"]]],["Power",["Add","c.",["Multiply","d.","x_"]],-1]]
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #5	pattern: unsupported head Complex	["Multiply",["sin",["Add","e.",["Multiply","f.",["Complex",0,"fz_"],"x_"]]],["Power",["Add","c.",["Multiply","d.","x_"]],-1]]
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #6	pattern: unsupported head Complex	["Multiply",["sin",["Add","e.",["Multiply","f.",["Complex",0,"fz_"],"x_"]]],["Power",["Add","c.",["Multiply","d.","x_"]],-1]]
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #9	unsupported: ComplexFreeQ	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!e) + π * 2 ^ -1 + ~(!(f::SymJOSR._isnonzero)) * 𝓍) * (sqrt)(~(!c) + ~(!(d::SymJOSR._isnonzero)) *
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #10	unsupported: ComplexFreeQ	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) * (sqrt)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ -1
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #11	unsupported: ComplexFreeQ	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sin))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) * (sqrt)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ -1
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #25	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["Power",["Add","a_",["Multiply","b.",["sin",["Add","e.",["Multiply","k.","Pi"],["Multi
+4.1.10-(c+d-x)^m-(a+b-sin)^n.json #27	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["Power",["Add","a_",["Multiply","b.",["sin",["Add","e.",["Multiply","f.",["Complex",0,
+4.3.2.1-(a+b-tan)^m-(c+d-tan)^n.json #57	unsupported: PerfectSquareQ	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tan))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍)) * (sqrt)(~a + ~(!(b
+4.3.10-(c+d-x)^m-(a+b-tan)^n.json #1	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["tan",["Add","e.",["Multiply","k.","Pi"],["Multiply","f.",["Complex",0,"fz_"],"x_"]]]]
+4.3.10-(c+d-x)^m-(a+b-tan)^n.json #3	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["tan",["Add","e.",["Multiply","f.",["Complex",0,"fz_"],"x_"]]]]
+4.3.10-(c+d-x)^m-(a+b-tan)^n.json #23	unsupported: MatchQ pattern: OSRError: pattern: unsupported head Complex	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tan))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n)
+4.5.9-trig^m-(a+b-sec^n+c-sec^(2-n))^p.json #3	unsupported: u	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:sec))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n) + ~(!(c::Sym
+4.5.9-trig^m-(a+b-sec^n+c-sec^(2-n))^p.json #4	unsupported: u	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:csc))(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n) + ~(!(c::Sym
+4.5.10-(c+d-x)^m-(a+b-sec)^n.json #1	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["csc",["Add","e.",["Multiply","k.","Pi"],["Multiply","f.",["Complex",0,"fz_"],"x_"]]]]
+4.5.10-(c+d-x)^m-(a+b-sec)^n.json #3	pattern: unsupported head Complex	["Multiply",["Power",["Add","c.",["Multiply","d.","x_"]],"m."],["csc",["Add","e.",["Multiply","f.",["Complex",0,"fz_"],"x_"]]]]
+4.5.10-(c+d-x)^m-(a+b-sec)^n.json #13	unsupported: MatchQ pattern: OSRError: pattern: unsupported head Complex	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:csc))(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~(!n)
+4.7.5-Inert-trig-functions.json #13	unsupported: InertTrigQ	(~(!(a::SymJOSR._isnonzero)) * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~p) ^ ~n
+4.7.5-Inert-trig-functions.json #14	unsupported: InertTrigQ	(~(!(a::SymJOSR._isnonzero)) * (~(!(b::SymJOSR._isnonzero)) * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍)) ^ ~p) ^ ~(!n)
+4.7.5-Inert-trig-functions.json #59	unsupported: InertTrigFreeQ	~u * (~y) ^ -1
+4.7.5-Inert-trig-functions.json #60	unsupported: InertTrigFreeQ	~u * (~y * ~w) ^ -1
+4.7.5-Inert-trig-functions.json #61	unsupported: InertTrigFreeQ	~u * (~y) ^ ~(!m)
+4.7.5-Inert-trig-functions.json #62	unsupported: InertTrigFreeQ	~u * (~y) ^ ~(!m) * (~z) ^ ~(!n)
+4.7.5-Inert-trig-functions.json #63	unsupported: InertTrigQ	~(!(u::SymJOSR._isnonzero)) * (~(!(a::SymJOSR._isnonzero)) * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~p) ^ ~n
+4.7.5-Inert-trig-functions.json #64	unsupported: InertTrigQ	~(!(u::SymJOSR._isnonzero)) * (~(!(a::SymJOSR._isnonzero)) * (~(!(b::SymJOSR._isnonzero)) * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍)) ^ ~p) ^ ~(!
+4.7.5-Inert-trig-functions.json #8	unsupported: InertTrigQ	~u * (~a * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!p) + ~(!(b::SymJOSR._isnonzero)) * (~F)(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!q)
+4.7.5-Inert-trig-functions.json #9	unsupported: InertTrigQ	~u * (~a * (~F)(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!p) + ~(!(b::SymJOSR._isnonzero)) * (~F)(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!q)
+4.7.5-Inert-trig-functions.json #10	unsupported: InertTrigQ	~u * (~a + ~(!(b::SymJOSR._isnonzero)) * (~F)(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!p) + ~(!(c::SymJOSR._isnonzero)) * (~F)(~(!d) + ~(!(e::Sym
+4.7.5-Inert-trig-functions.json #12	unsupported: TrigSimplify, TrigSimplifyQ	~u
+4.7.5-Inert-trig-functions.json #67	unsupported: InertTrigFreeQ	~(!(u::SymJOSR._isnonzero)) * (~a * ~v) ^ ~p
+4.7.5-Inert-trig-functions.json #68	unsupported: InertTrigFreeQ	~(!(u::SymJOSR._isnonzero)) * ((~v) ^ ~m) ^ ~p
+4.7.5-Inert-trig-functions.json #69	unsupported: InertTrigFreeQ	~(!(u::SymJOSR._isnonzero)) * ((~v) ^ ~(!m) * (~w) ^ ~(!n)) ^ ~p
+4.7.5-Inert-trig-functions.json #70	unsupported: InertTrigFreeQ	~u
+4.7.5-Inert-trig-functions.json #72	unsupported: $ShowSteps, $StepCounter, Block, CalculusFreeQ, Null	~u
+4.7.5-Inert-trig-functions.json #71	unsupported: InertTrigFreeQ	~u
+4.7.6-(c+d-x)^m-trig(a+b-x)^n-trig(a+b-x)^p.json #25	unsupported: ExpandTrigExpand	(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~F)(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍) ^ ~(!p) * (~G)(~(!c) + ~(!(d::SymJOSR._isnonzero)) *
+5.1.5-u-(a+b-arcsin(c-x))^n.json #41	unsupported: ExpandExpression	~Px * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:asin))(~(!(c::SymJOSR._isnonzero)) * 𝓍))
+5.1.5-u-(a+b-arcsin(c-x))^n.json #42	unsupported: ExpandExpression	~Px * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:acos))(~(!(c::SymJOSR._isnonzero)) * 𝓍))
+5.3.7-Miscellaneous-inverse-tangent.json #74	unsupported: Discriminant, Head, InverseFunctionOfLinear, SubstForInverseFunction	~u * (~v) ^ ~(!n)
+5.3.7-Miscellaneous-inverse-tangent.json #75	unsupported: Discriminant, Head, InverseFunctionOfLinear, SubstForInverseFunction	~u * (~v) ^ ~(!n)
+5.3.7-Miscellaneous-inverse-tangent.json #69	unsupported: PowerVariableExpn	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:atan))(~u))
+5.3.7-Miscellaneous-inverse-tangent.json #70	unsupported: PowerVariableExpn	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:acot))(~u))
+6.3.11-(e-x)^m-(a+b-tanh(c+d-x^n))^p.json #3	unsupported: Integral	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tanh))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ ~n)) ^ ~(!p)
+6.3.11-(e-x)^m-(a+b-tanh(c+d-x^n))^p.json #4	unsupported: Integral	(~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:coth))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ ~n)) ^ ~(!p)
+6.3.11-(e-x)^m-(a+b-tanh(c+d-x^n))^p.json #13	unsupported: Integral	𝓍 ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tanh))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ ~n)) ^
+6.3.11-(e-x)^m-(a+b-tanh(c+d-x^n))^p.json #14	unsupported: Integral	𝓍 ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:coth))(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍 ^ ~n)) ^
+6.3.12-(d+e-x)^m-tanh(a+b-x+c-x^2)^n.json #1	unsupported: Integral	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tanh))(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~(!n)
+6.3.12-(d+e-x)^m-tanh(a+b-x+c-x^2)^n.json #2	unsupported: Integral	(SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:coth))(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ 2) ^ ~(!n)
+6.3.12-(d+e-x)^m-tanh(a+b-x+c-x^2)^n.json #5	unsupported: Integral	(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:tanh))(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c
+6.3.12-(d+e-x)^m-tanh(a+b-x+c-x^2)^n.json #6	unsupported: Integral	(~(!d) + ~(!(e::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:coth))(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 + ~(!(c
+6.7.6-(c+d-x)^m-hyper(a+b-x)^n-hyper(a+b-x)^p.json #25	unsupported: ExpandTrigExpand	(~(!e) + ~(!(f::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~F)(~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍) ^ ~(!p) * (~G)(~(!c) + ~(!(d::SymJOSR._isnonzero)) *
+7.1.5-u-(a+b-arcsinh(c-x))^n.json #21	unsupported: ExpandExpression	~Px * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:asinh))(~(!(c::SymJOSR._isnonzero)) * 𝓍))
+7.2.5-u-(a+b-arccosh(c-x))^n.json #23	unsupported: ExpandExpression	~Px * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:acosh))(~(!(c::SymJOSR._isnonzero)) * 𝓍))
+7.3.7-Miscellaneous-inverse-hyperbolic-tangent.json #69	unsupported: Discriminant, Head, InverseFunctionOfLinear, SubstForInverseFunction	~u * (~v) ^ ~(!n)
+7.3.7-Miscellaneous-inverse-hyperbolic-tangent.json #70	unsupported: Discriminant, Head, InverseFunctionOfLinear, SubstForInverseFunction	~u * (~v) ^ ~(!n)
+7.3.7-Miscellaneous-inverse-hyperbolic-tangent.json #67	unsupported: PowerVariableExpn	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:atanh))(~u))
+7.3.7-Miscellaneous-inverse-hyperbolic-tangent.json #68	unsupported: PowerVariableExpn	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:acoth))(~u))
+8.6-Gamma-functions.json #23	unsupported: Block	(~(!c) + ~(!(d::SymJOSR._isnonzero)) * 𝓍) ^ ~(!m) * (SymJOSR.var"#_symfn##0#_symfn##1"{Symbol}(:gamma))(~n, ~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍)
+8.6-Gamma-functions.json #24	unsupported: Factorial	["Multiply",["Power",["Factorial",["Add","a.",["Multiply","b.","x_"]]],"n."],["PolyGamma",0,["Add","c.",["Multiply","b.","x_"]]]]
+9.3-Miscellaneous-integration-rules.json #10	unsupported: SimplerIntegrandQ	~u
+9.3-Miscellaneous-integration-rules.json #63	unsupported: Divides	~(!(u::SymJOSR._isnonzero)) * (~v) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (~y) ^ ~n) ^ ~(!p)
+9.3-Miscellaneous-integration-rules.json #64	unsupported: Divides	~(!(u::SymJOSR._isnonzero)) * (~v) ^ ~(!m) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (~y) ^ ~n + ~(!(c::SymJOSR._isnonzero)) * (~w) ^ ~(!n2)) ^ ~(!p)
+9.3-Miscellaneous-integration-rules.json #65	unsupported: Divides	~(!(u::SymJOSR._isnonzero)) * (~z) ^ ~(!m) * (~A + ~(!(B::SymJOSR._isnonzero)) * (~y) ^ ~n) * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * (~v) ^ ~n + ~(!(c
+9.3-Miscellaneous-integration-rules.json #66	unsupported: Divides	~(!(u::SymJOSR._isnonzero)) * (~z) ^ ~(!m) * (~A + ~(!(B::SymJOSR._isnonzero)) * (~y) ^ ~n) * (~(!a) + ~(!(c::SymJOSR._isnonzero)) * (~w) ^ ~(!n2)) ^ 
+9.3-Miscellaneous-integration-rules.json #43	unsupported: RationalFunctionExpand	~u * (~a + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~n) ^ -1
+9.3-Miscellaneous-integration-rules.json #46	unsupported: RationalFunctionExpand	~u * (~(!a) + ~(!(b::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n) + ~(!(c::SymJOSR._isnonzero)) * 𝓍 ^ ~(!n2)) ^ -1
+9.3-Miscellaneous-integration-rules.json #49	unsupported: PowerVariableExpn	~u * 𝓍 ^ -1
+9.3-Miscellaneous-integration-rules.json #50	unsupported: PowerVariableExpn	~u * 𝓍 ^ ~(!m)
+9.3-Miscellaneous-integration-rules.json #51	unsupported: SubstPower	𝓍 ^ ~m * ~Fx
+9.3-Miscellaneous-integration-rules.json #52	unsupported: EulerIntegrandQ, FunctionOfSquareRootOfQuadratic	~u
+9.3-Miscellaneous-integration-rules.json #53	unsupported: EulerIntegrandQ, FunctionOfSquareRootOfQuadratic	~u
+9.3-Miscellaneous-integration-rules.json #54	unsupported: EulerIntegrandQ, FunctionOfSquareRootOfQuadratic	~u
+9.3-Miscellaneous-integration-rules.json #58	unsupported: PolynomialInQ, PolynomialInSubst	~v * (~a + ~(!(b::SymJOSR._isnonzero)) * (~u) ^ ~(!n)) ^ -1
+9.3-Miscellaneous-integration-rules.json #67	unsupported: UnsameQ	~u

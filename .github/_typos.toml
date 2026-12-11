@@ -3,3 +3,4 @@
 typ = "typ"            # a wildcard's type (a_integer)
 Numer = "Numer"        # RUBI's Numer[u] (with Denom)
 Celles = "Celles"       # a surname: the OSR rules' copyright holder (src/precompile.jl)
+Pn = "Pn"              # RUBI's pattern name for a polynomial (Pn with Qx: notes/missing-rules)
