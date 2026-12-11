@@ -471,11 +471,16 @@ function _int(u::Sym, depth::Int)
     local sub
     ix = R.index
     hm = _head_mask(u, ix.bits)
+    deact = nothing                                # FunctionOfTrigOfLinearQ[u, x], when needed
     try
         for (i, r) in enumerate(R.rules)
             if !_may_match(ix, i, hm)              # its pattern needs a function u lacks
                 INDEX_CHECK[] && _pattern_matches(r, u) && Threads.atomic_add!(INDEX_MISSES, 1)
                 continue
+            end
+            if ix.inert[i]                         # inert trig: only for what RUBI deactivates
+                deact === nothing && (deact = _function_of_trig_of_linear(u, X))
+                deact || continue
             end
             _check_deadline()                      # once per rule tried
             w = r.rule(u)

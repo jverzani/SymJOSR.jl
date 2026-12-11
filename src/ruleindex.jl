@@ -16,7 +16,18 @@
 struct RuleIndex
     bits::Dict{Symbol,Int}        # function name => bit
     masks::Vector{UInt128}        # rule i's needed functions
+    inert::BitVector              # rule i's pattern has RUBI's inert trig functions (sin, ...)
 end
+
+# RUBI's inert trig functions (lower case) are those of an integrand it has deactivated
+# (4.1.0.1: Int[u] := Int[DeactivateTrig[u, x]] /; FunctionOfTrigOfLinearQ[u, x]); here they
+# are the ordinary ones, so a rule with them in its pattern is tried only on such an
+# integrand. Otherwise 4.1.0.2 #16, Int[(a sec)^m (b tan)^n] with b not in its FreeQ,
+# takes x^2 sec(x) tan(x) with b = x^2 and gives sec(x) (5.5.2 #30: Int[asec(a + b x)^2]).
+const _INERT_TRIG = ("sin", "cos", "tan", "cot", "sec", "csc")
+_has_inert(p) = p isa AbstractVector && !isempty(p) &&
+    ((p[1] isa AbstractString && p[1] in _INERT_TRIG) || any(_has_inert, @view p[2:end]))
+_inert_pattern(r) = (p = r.pattern; p isa AbstractVector && length(p) >= 2 && _has_inert(p[2]))
 
 const _PNodeT = SymJ._PNode
 _pnode_heads!(out::Set{Symbol}, s::Sym) = (s.kind == SymJ.FN && push!(out, s.name);
@@ -58,7 +69,7 @@ function RuleIndex(rules::AbstractVector)
     end
     bits = Dict(n => i - 1 for (i, n) in enumerate(names))
     masks = [reduce(|, (UInt128(1) << bits[n] for n in h if haskey(bits, n)); init = UInt128(0)) for h in hs]
-    RuleIndex(bits, masks)
+    RuleIndex(bits, masks, BitVector(_inert_pattern(r) for r in rules))
 end
 
 # the bits of the functions in u

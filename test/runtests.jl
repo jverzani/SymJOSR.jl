@@ -1118,3 +1118,20 @@ end
     r = S.integrate(u, X; timeout = 120)
     @test r !== nothing && S._verify(r, u)
 end
+
+@testset "Inert trig rules only for integrands RUBI deactivates" begin
+    X = S.X
+    @syms a b
+    # 4.1.0.2 #16, Int[(a sec)^m (b tan)^n] (b not in its FreeQ), took x^2 sec(x) tan(x) with
+    # b = x^2 and gave sec(x): 5.5.2 #30, Int[asec(a + b x)^2] after 5.5.1 #3's u = asec(x)
+    @test !S.FUNCS["FunctionOfTrigOfLinearQ"](X^2 * sec(X) * tan(X), X)
+    for u in (X^2 * sec(X) * tan(X), asec(X)^2, asec(a + b * X)^2, X * asec(a + b * X))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+    # the rules are still tried on a deactivated form: sec tan, (c + d x)^m sin
+    @test isequal(S.integrate(sec(X) * tan(X), X), sec(X))
+    r = S.integrate(X^2 * sin(a + b * X), X)
+    @test r !== nothing && S._verify(r, X^2 * sin(a + b * X))
+    @test count(S.load_rules().index.inert) > 1000
+end
