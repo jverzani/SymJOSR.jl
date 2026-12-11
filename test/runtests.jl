@@ -1156,3 +1156,17 @@ end
     @test isequal(S.integrate(sec(X) * tan(X), X), sec(X))
     @test isequal(S.integrate(sec(X)^2 * tan(X), X), sec(X)^2 / 2)
 end
+
+@testset "dependent linear factors: 1.4.1 #74/#75 before 1.1.1.x" begin
+    X = S.X
+    @syms c
+    @test S._dependent_linear(sqrt(c * X - 1) / (sqrt(1 - c * X) * (1 + c * X)))
+    @test !S._dependent_linear(sqrt(1 - c * X) * sqrt(1 + c * X))
+    @test !S._dependent_linear((X - 1)^2 * (1 - X))                   # integer powers
+    # 1.1.1.3 #71 substituted sqrt(c x - 1)/sqrt(1 - c x), a constant, and gave an answer
+    # with derivative 0 (from 7.2.5 #71)
+    for u in (sqrt(c * X - 1) / (sqrt(1 - c * X) * (1 + c * X)), 1 / (sqrt(1 - c * X) * (1 + c * X) * sqrt(c * X - 1)))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+end

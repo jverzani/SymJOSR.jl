@@ -426,6 +426,31 @@ function _primitive_sum(u::Sym)
     sum((FUNCS["NonfreeFactors"](t, X) * cancel(c / g) for (t, c) in zip(ts, cs)); init = SymJ.ZERO)
 end
 
+# u has non-integer powers of two linear factors that are constant multiples of each other,
+# (a + b x)^m (c + d x)^n with b c - a d = 0, such as sqrt(1 - c x) sqrt(c x - 1). RUBI's
+# rules for that, 1.4.1 #74/#75 (Int[u (a+b v)^m (c+d v)^n] := (a+b v)^m/(c+d v)^m Int[u (c+d
+# v)^(m+n)]), load after the 1.1.1.x rules, which assume b c - a d != 0: 1.1.1.3 #71 then
+# substitutes the ratio of the two, a constant, and gives an answer with derivative 0
+# (7.2.5 #71, by parts with sqrt(c x - 1)/(sqrt(1 - c x) (1 + c x)) left). Such an
+# integrand is given to 1.4.1 #74/#75 first.
+const _DEPENDENT_LINEAR = ("1-algebraic/1.4-miscellaneous/1.4.1-Algebraic-function-simplification.json", (74, 75))
+function _dependent_linear(u::Sym)
+    u.kind == SymJ.MUL || return false
+    ls = Tuple{Sym,Sym}[]                          # (a, b) of each a + b x with a non-integer power
+    for (f, e) in zip(u.args, u.exps)
+        b, k = f.kind == SymJ.POW ? (f.args[1], f.args[2]) : (f, e)
+        f.kind == SymJ.POW && !isone(e) && continue
+        (_isinteger(k) || has(k, X) || !has(b, X) || !FUNCS["LinearQ"](b, X)) && continue
+        push!(ls, (FUNCS["Coefficient"](b, X, Sym(0)), FUNCS["Coefficient"](b, X, Sym(1))))
+    end
+    any(iszero(expand(b1 * a2 - a1 * b2)) for (i, (a1, b1)) in enumerate(ls) for (a2, b2) in ls[i+1:end])
+end
+const _DEPENDENT_LINEAR_RULES = IdDict{RuleSet,Vector{OSRRule}}()
+_dependent_linear_rules(R::RuleSet) = get!(_DEPENDENT_LINEAR_RULES, R) do
+    f, ids = _DEPENDENT_LINEAR
+    OSRRule[r for r in R.rules if r.file == f && r.id in ids]
+end
+
 function _int(u::Sym, depth::Int)
     depth > MAXDEPTH[] && throw(GiveUp(u, true))
     _check_deadline()
@@ -473,6 +498,16 @@ function _int(u::Sym, depth::Int)
     hm = _head_mask(u, ix.bits)
     deact = nothing                                # FunctionOfTrigOfLinearQ[u, x], when needed
     try
+        if _dependent_linear(u)                    # 1.4.1 #74/#75 first: see _DEPENDENT_LINEAR
+            for r in _dependent_linear_rules(R)
+                w = r.rule(u)
+                if w !== nothing
+                    w = _s(w)
+                    st.trace === nothing && (st.done[u] = w)
+                    return w
+                end
+            end
+        end
         for (i, r) in enumerate(R.rules)
             if !_may_match(ix, i, hm)              # its pattern needs a function u lacks
                 INDEX_CHECK[] && _pattern_matches(r, u) && Threads.atomic_add!(INDEX_MISSES, 1)
