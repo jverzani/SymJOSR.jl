@@ -167,7 +167,32 @@ function _expand_integrand(u::Sym)
     # x]] times NonrationalFunctionFactors[u, x]): sin(x)/(x^3 + x^2) is sin(x)/x^2 -
     # sin(x)/x + sin(x)/(x + 1), each a rule's integrand
     v = _expand_rational_factors(u)
+    v === nothing || return v
+    v = _apart_kernel(u)
     v === nothing ? expand(u) : v
+end
+# RUBI's SmartApart is Mathematica's Apart[u] with no variable given, for which a trig
+# function is a variable: sin(x)^2/(b + a sin(x))^2 is 1/a^2 - 2b/(a^2 (b + a sin(x))) +
+# b^2/(a^2 (b + a sin(x))^2), each with its rule (4.5.10 #12 gives Int[ExpandIntegrand[(c +
+# d x)^m, sin^2/(b + a sin)^2, x]], and 4.1.10 has rules for (c + d x)^m/(a + b sin)^n).
+# For a rational function of one trig function with it in the denominator. i is a symbol
+# for apart, which does not factor over the Gaussian rationals: x^2/(a x + i b)^2, from
+# sinh^2/(b + a sinh)^2, stayed whole (the partial fractions hold for any value of it).
+const _IOTA = SymJ.Sym(:ι)
+function _apart_kernel(u::Sym)
+    ks = unique(_trig_kernels!(Sym[], u))
+    length(ks) == 1 || return nothing
+    w = subs(u, only(ks) => _KERNEL)
+    has(w, X) && return nothing
+    w = subs(w, _KERNEL => X)
+    (_is_rational_in_x(w) && has(SymJ.numer_denom(w)[2], X)) || return nothing
+    cx = _has_imaginary(w)
+    cx && (w = subs(w, Sym(im) => _IOTA))
+    v = try apart(w, X) catch; return nothing end
+    v.kind == SymJ.ADD || return nothing
+    cx && (v = subs(v, _IOTA => Sym(im)))
+    v.kind == SymJ.ADD || return nothing
+    subs(v, X => only(ks))
 end
 # (d + e x)/(a + b x + c x^2), b^2 - 4 a c ≠ 0, over the roots of the quadratic, which
 # may be complex (RUBI's ExpandIntegrand for this form): with q = sqrt(b^2 - 4 a c) and
