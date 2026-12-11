@@ -1060,3 +1060,31 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "logs: IntegralFreeQ, FunctionOfLog, ExpandIntegrand in powers of the log's linear argument" begin
+    X = S.X
+    @syms a b c d e f g m n p q
+    # ExpandIntegrand[(f + g x) (a + b log(c (d + e x)^n))^(5/2), x]: in powers of d + e x
+    L = (a + b * log(c * (e * X + d)^n))^(5 // 2)
+    w = S.FUNCS["ExpandIntegrand"]((g * X + f) * L, X)
+    @test w.kind == SymJ.ADD && all(t -> !isequal(S.FUNCS["NonfreeFactors"](t, X) / L, X), S._terms(w))
+    @test isequal(expand(w - (g * X + f) * L), SymJ.ZERO) || abs(S._value_at(w - (g * X + f) * L, X)) < 1e-10
+    # 3.1.5 #238, 3.3 #416 (3.3 #50: log(c (d x^m)^n) as log(c d^n x^(m n))); 3.3 #118, #105
+    for u in ((a + b * log(c * (d * X^m)^n))^2 * (e * X)^q, 1 / (a + b * log(c * (d * (f * X + e)^m)^n))^(5 // 2),
+              L * (g * X + f), sqrt(a + b * log(c * (e * X + d)^n)) * (g * X + f)^2)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+    # FunctionOfLog: {f(x), a x^n, n}, or false
+    w = S.FUNCS["FunctionOfLog"](log(d + e * log(f * X^m)), X)
+    @test w isa AbstractVector && isequal(w[1], log(d + e * X)) && isequal(w[2], f * X^m) && isequal(w[3], m)
+    @test S.FUNCS["FunctionOfLog"](X * log(X), X) === false
+    # cot(x + π/2) tan(x) is -tan(x)^2 in SimplifyIntegrand
+    @test isequal(S.FUNCS["SimplifyIntegrand"](cot(X + SymJ.PI / 2) * tan(X), X), -tan(X)^2)
+    # 3.5 #182 (by parts, then SimplifyIntegrand), 3.1.5 #173 (by parts, then FunctionOfLog)
+    # 3.4 #123: x/log(c (a + b x)) after x -> x^2, a power of the log itself in powers of a + b x
+    for u in (log(cos(X)) * sec(X)^2, (a + b * log(c * X^n)) / ((d + e * log(f * X^m)) * X), X^3 / log(c * (b * X^2 + a)))
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end

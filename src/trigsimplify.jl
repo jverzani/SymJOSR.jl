@@ -141,6 +141,9 @@ FUNCS["RationalFunctionOfTrigQ"] = (u, x) -> _trig_rational(_s(u), _s(x))
 # extra guards for rules as OSR has them, (file, id) => constraints, put first
 const HOST_GUARDS = Dict{Tuple{String,Int},Vector{Any}}(
     ("4-trig/4.7-miscellaneous/4.7.5-Inert-trig-functions.json", 72) => Any[Any["RationalFunctionOfTrigQ", "u", "x"]],
+    # 3.5 #44, Int[u] by x -> log(a x^n) when u x is a function of it: tried for every
+    # integrand that comes to it, and its FunctionOfLog[Cancel[x u], x] cancels first
+    ("3-logarithms/3.5-Miscellaneous-logarithms.json", 44) => Any[Any["HasLogQ", "u", "x"]],
 )
 
 # Block[{$ShowSteps = False, …}, body]: the body (its bindings only turn off step display).
