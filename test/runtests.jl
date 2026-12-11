@@ -1061,6 +1061,20 @@ end
     end
 end
 
+@testset "ExpandIntegrand: partial fractions in x^n, n a symbol (SmartApart)" begin
+    X = S.X
+    @syms a c d e n
+    v = 1 / ((c * X^(2n) + a) * (e * X^n + d))
+    w = S._apart_power(v)
+    @test w !== nothing && w.kind == SymJ.ADD && abs(S._value_at(w - v, X)) < 1e-10
+    @test S._apart_power(1 / (a + c * X^2)) === nothing        # numeric exponents: apart does it
+    # 1.2.3.3 #45, #54 (1.2.3.3 #23 and #33: Int[ExpandIntegrand[(d + e x^n)^q (a + c x^(2n))^p, x]])
+    for u in (v, (e * X^n + d)^2 / (c * X^(2n) + a)^3)
+        r = S.integrate(u, X; timeout = 120)
+        @test r !== nothing && S._verify(r, u)
+    end
+end
+
 @testset "logs: IntegralFreeQ, FunctionOfLog, ExpandIntegrand in powers of the log's linear argument" begin
     X = S.X
     @syms a b c d e f g m n p q
