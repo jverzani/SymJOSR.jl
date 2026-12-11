@@ -1135,3 +1135,16 @@ end
     @test r !== nothing && S._verify(r, X^2 * sin(a + b * X))
     @test count(S.load_rules().index.inert) > 1000
 end
+
+@testset "4.1.0.2 #16 only with b = 1" begin
+    X = S.X
+    @syms a
+    # b, in neither the rule's FreeQ nor its result, took the rest of the product
+    for u in (sec(X) * tan(X) / (sec(X)^2 + 1), X * sec(X^2)^2 * tan(X^2)^2, cot(X)^3 / (a + a * cos(X)),
+              tan(X) / (1 + tan(X)^2)^(3 // 2))
+        r = S.integrate(u, X; timeout = 60)
+        @test r !== nothing && S._verify(r, u)
+    end
+    @test isequal(S.integrate(sec(X) * tan(X), X), sec(X))
+    @test isequal(S.integrate(sec(X)^2 * tan(X), X), sec(X)^2 / 2)
+end
