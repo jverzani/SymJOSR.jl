@@ -44,8 +44,11 @@ Not registered yet: `SymJ` is taken from GitHub through `[sources]` (Julia 1.12+
 ```julia
 R = SymJOSR.load_rules()
 res = SymJOSR.test_problems(files = ["1.1.1-linear"], rules = R)
-res.counts   # verified / wrong / unevaluated / timeout / error
+res.counts   # verified / wrong / unevaluated / unintegrable / timeout / error
 ```
+
+`unintegrable` is an unevaluated problem that RUBI does not integrate either (its
+expected result is `Unintegrable[...]` or `CannotIntegrate[...]`).
 
 An answer counts as verified when its derivative equals the integrand at random
 points.

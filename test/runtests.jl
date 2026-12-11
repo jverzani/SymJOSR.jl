@@ -1170,3 +1170,14 @@ end
         @test r !== nothing && S._verify(r, u)
     end
 end
+
+@testset "unintegrable: unevaluated, as RUBI's expected result" begin
+    R = S.load_rules()
+    # 7.1.4b #42: RUBI's expected result is Unintegrable[sqrt(d + e x^2) asinh(c x), x]
+    u = Any["Multiply", Any["Sqrt", Any["Add", "d", Any["Multiply", "e", Any["Power", "x", 2]]]], Any["Asinh", Any["Multiply", "c", "x"]]]
+    @test first(S._run_problem(u, R, 10.0; expected = Any["Unintegrable", u, "x"])) === :unintegrable
+    @test first(S._run_problem(u, R, 10.0; expected = Any["CannotIntegrate", u, "x"])) === :unintegrable
+    @test first(S._run_problem(u, R, 10.0)) === :unevaluated
+    @test S._rubi_unintegrable(Any["Add", Any["Multiply", 2, "x"], Any["Unintegrable", "u", "x"]])
+    @test !S._rubi_unintegrable(Any["Power", "x", 2])
+end

@@ -126,13 +126,14 @@ end
 Integrate the OSR test problems of the test files whose path contains one of `files`,
 and sort them into `:verified` (an antiderivative, checked by differentiating it
 numerically), `:wrong` (an answer whose derivative is not the integrand),
-`:unevaluated` (no answer), `:timeout` and `:error`. Gives the counts and, per problem,
-`(file, id, status, integrand, result)`.
+`:unevaluated` (no answer), `:unintegrable` (no answer, and none from RUBI either: its
+expected result is `Unintegrable[...]` or `CannotIntegrate[...]`), `:timeout` and `:error`.
+Gives the counts and, per problem, `(file, id, status, integrand, result)`.
 """
 function test_problems(; files, rules::RuleSet = load_rules(), timeout::Real = 5.0, verbose::Bool = false)
     root = joinpath(rules_dir(), "tests")
     out = NamedTuple[]
-    counts = Dict(s => 0 for s in (:verified, :wrong, :unevaluated, :timeout, :error, :skipped))
+    counts = Dict(s => 0 for s in (:verified, :wrong, :unevaluated, :unintegrable, :timeout, :error, :skipped))
     for (d, _, fs) in walkdir(root), f in sort(fs)
         endswith(f, ".json") || continue
         rel = _relpath(joinpath(d, f), root)
@@ -157,8 +158,16 @@ function _run_problem(expr, rules, timeout; expected = nothing)
         return (:error, nothing, nothing)
     end
     e = expected === nothing ? nothing : (try read_osr(expected) catch; nothing end)
-    _check(u, rules, timeout; expected = e isa Sym ? e : nothing)
+    res = _check(u, rules, timeout; expected = e isa Sym ? e : nothing)
+    first(res) === :unevaluated && _rubi_unintegrable(expected) && return (:unintegrable, res[2], res[3])
+    res
 end
+
+# RUBI's expected result has Unintegrable[...] or CannotIntegrate[...] (an OSR expression):
+# RUBI gave no antiderivative either. 622 of the 712 problems left unevaluated after #81 are
+# of this kind; an answer for one is still checked as usual.
+_rubi_unintegrable(e) = e isa AbstractVector && !isempty(e) &&
+    (e[1] in ("Unintegrable", "CannotIntegrate") || any(_rubi_unintegrable, @view e[2:end]))
 
 # integrate u (in the integration variable X) with the rules, within timeout seconds, and
 # check the answer: (status, u, result), status one of :verified, :wrong, :unevaluated,
