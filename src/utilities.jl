@@ -290,6 +290,8 @@ function _expand_integrand(u::Sym)
     v = _expand_rational_factors(u)
     v === nothing || return v
     v = _apart_kernel(u)
+    v === nothing || return v
+    v = _apart_power(u)
     v === nothing ? expand(u) : v
 end
 # RUBI's SmartApart is Mathematica's Apart[u] with no variable given, for which a trig
@@ -314,6 +316,49 @@ function _apart_kernel(u::Sym)
     cx && (v = subs(v, _IOTA => Sym(im)))
     v.kind == SymJ.ADD || return nothing
     subs(v, X => only(ks))
+end
+# RUBI's SmartApart is Mathematica's Apart[u] with no variable given, for which x^n, n a
+# symbol, is a variable: 1/((a + c x^(2n)) (d + e x^n)) is e^2/((c d^2 + a e^2) (d +
+# e x^n)) + c (d - e x^n)/((c d^2 + a e^2) (a + c x^(2n))), each with its rule (1.2.3.3
+# #23 gives Int[ExpandIntegrand[(d + e x^n)^q/(a + c x^(2n)), x]]). For a rational
+# function of x^n, n not a number, with x^n in the denominator.
+const _XN = SymJ.Sym(:ξ)
+function _x_exponents!(out, u)
+    u isa Sym || return out
+    if u.kind == SymJ.POW && isequal(u.args[1], X)
+        push!(out, u.args[2])
+    elseif u.kind == SymJ.MUL
+        for (a, e) in zip(u.args, u.exps)
+            isequal(a, X) ? push!(out, e) : _x_exponents!(out, a)
+        end
+    elseif isequal(u, X)
+        push!(out, SymJ.ONE)
+    else
+        foreach(a -> _x_exponents!(out, a), u.args)
+    end
+    out
+end
+function _apart_power(u::Sym)
+    es = unique(_s.(_x_exponents!(Any[], u)))
+    any(e -> !_isrational(e), es) || return nothing
+    i = findfirst(n -> !_isrational(n) && all(e -> _isinteger(_s(e / n)), es), es)
+    i === nothing && return nothing
+    n = es[i]
+    function rep(e)
+        e isa Sym || return e
+        e.kind == SymJ.POW && isequal(e.args[1], X) && return _XN^_s(e.args[2] / n)
+        if e.kind == SymJ.MUL
+            return Sym(e.num) * prod((isequal(a, X) ? _XN^_s(k / n) : rep(a)^k for (a, k) in zip(e.args, e.exps)); init = SymJ.ONE)
+        end
+        isempty(e.args) ? e : SymJ._rw_parts(rep, e)
+    end
+    w = rep(u)
+    has(w, X) && return nothing
+    w = subs(w, _XN => X)
+    (_is_rational_in_x(w) && has(SymJ.numer_denom(w)[2], X)) || return nothing
+    v = try apart(w, X) catch; return nothing end
+    v.kind == SymJ.ADD || return nothing
+    subs(v, X => X^n)
 end
 # (d + e x)/(a + b x + c x^2), b^2 - 4 a c ≠ 0, over the roots of the quadratic, which
 # may be complex (RUBI's ExpandIntegrand for this form): with q = sqrt(b^2 - 4 a c) and
