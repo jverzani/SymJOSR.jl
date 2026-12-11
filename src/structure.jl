@@ -1139,3 +1139,27 @@ FUNCS["Apart"] = (u, x = X) -> (u = _s(u); try apart(u, _s(x)) catch err; err is
 # is RUBI's ExpandExpression in part)
 FUNCS["ExpandExpression"] = (u, x) -> _expand_integrand(_s(u))
 FUNCS["RationalFunctionExpand"] = (u, x) -> _expand_integrand(_s(u))
+
+# Mathematica evaluates an active trig function of a product with the factor I (Sin[I w] =
+# I Sinh[w], Tan[I w] = I Tanh[w], ...); RUBI's inert lower-case ones stay. SymJOSR maps both
+# to the same functions (heads.jl), so the active heads of a rule's result do it here. 4.7.5's
+# substitutions rely on it: for cos(tanh(x)), FunctionOfTrig gives v = i x and d =
+# FreeFactors[Tan[v]] is i, so the new variable is Tan[v]/d = tanh(x) and the integrand
+# cos(x)/(1 - x^2) (6.3.2 #201-#203, 6.4.2 #180); with tan(i x) kept, FunctionOfQ was false.
+function _active_trig(n::Symbol, a::Sym)
+    if a.kind == SymJ.MUL || isequal(a, Sym(im))
+        w = expand(a / Sym(im))
+        if !_has_imaginary(w)
+            f, c = _TRIG_TO_HYP[n]
+            return Sym(c) * apply_function(f, Sym[w])
+        end
+    end
+    apply_function(n, Sym[a])
+end
+# Only Tan and Cot, the variables of 4.7.5's substitutions: with Sin and Cos too, 4.5 rules
+# that write a csc of an imaginary argument as 1/Sin[...] (Int[(c + d x)^m/(a + b csc)^2]
+# by ExpandIntegrand) gave sinh forms that were not integrated in time (7.6.2 #13, which
+# goes on through the trig rules: RUBI's hyperbolic rules would take the sinh forms).
+for (k, n) in ("Tan" => :tan, "Cot" => :cot)
+    FUNCS[k] = a -> _active_trig(n, _s(a))
+end
