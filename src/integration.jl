@@ -26,7 +26,9 @@ const _RULESETS = Dict{Any,RuleSet}()
 
 # ---- the depth of Int[...] recursion, and the trace of rules applied
 
-const MAXDEPTH = Ref(50)
+# 2.1's by-parts rule, Int[(c + d x)^m F^(…)] with Int[(c + d x)^(m-1) F^(…)] in its result,
+# nests one Int per degree: x^91 e^-x needs 91. (At 400, x^300 e^-x overflowed Julia's stack.)
+const MAXDEPTH = Ref(200)
 const DEBUG = Ref(false)      # print each rule as it fires
 
 # ---- reading a rule
@@ -497,6 +499,8 @@ function _int(u::Sym, depth::Int)
     ix = R.index
     hm = _head_mask(u, ix.bits)
     deact = nothing                                # FunctionOfTrigOfLinearQ[u, x], when needed
+    tf = nothing                                   # _transcendental(u), when needed
+    nf = nothing                                   # _nfactors(u)
     try
         if _dependent_linear(u)                    # 1.4.1 #74/#75 first: see _DEPENDENT_LINEAR
             for r in _dependent_linear_rules(R)
@@ -512,6 +516,18 @@ function _int(u::Sym, depth::Int)
             if !_may_match(ix, i, hm)              # its pattern needs a function u lacks
                 INDEX_CHECK[] && _pattern_matches(r, u) && Threads.atomic_add!(INDEX_MISSES, 1)
                 continue
+            end
+            if nf === nothing; nf = _nfactors(u); end
+            if nf > ix.maxfactors[i]               # too many factors: see _max_factors
+                INDEX_CHECK[] && r.rule(u) !== nothing && Threads.atomic_add!(INDEX_MISSES, 1)
+                continue
+            end
+            if ix.algebraic[i]                     # u isn't algebraic: see _algebraic_rule
+                tf === nothing && (tf = _transcendental(u))
+                if tf
+                    INDEX_CHECK[] && r.rule(u) !== nothing && Threads.atomic_add!(INDEX_MISSES, 1)
+                    continue
+                end
             end
             if ix.inert[i]                         # inert trig: only for what RUBI deactivates
                 deact === nothing && (deact = _function_of_trig_of_linear(u, X))

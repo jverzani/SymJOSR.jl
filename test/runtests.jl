@@ -1247,3 +1247,21 @@ end
         @test first(S._run_problem(t["expression"], R, 60.0; expected = t["expected_result"])) === :verified
     end
 end
+
+@testset "polynomial × exponential: deep by-parts recursion, rules skipped by the index" begin
+    X = S.X
+    R = S.load_rules()
+    ix = R.index
+    # 1.1.1.6 #5 (Px (a+bx)^m (c+dx)^n (e+fx)^p, PolyQ[Px]) only matches what is algebraic in x
+    i = findfirst(r -> occursin("1.1.1.6-", r.file) && r.id == 5, R.rules)
+    @test ix.algebraic[i]
+    @test !ix.algebraic[findfirst(r -> occursin("2.3-Misc", r.file) && r.id == 3, R.rules)]
+    @test S._transcendental(X^2 * exp(-X)) && S._transcendental(1 / (1 + sin(X))) && !S._transcendental(X^2 + sqrt(X))
+    # 1.1.1.4 #42, four linear factors: at most four factors
+    @test ix.maxfactors[findfirst(r -> occursin("1.1.1.4-", r.file) && r.id == 42, R.rules)] == 4
+    # 2.1's by-parts rule nests one Int per degree: x^91 needs depth 91
+    for f in (X^91 * exp(-X), prod((X - i)^i for i in 1:6) * exp(-X))
+        r = S.integrate(f, X; timeout = 120)
+        @test r !== nothing && iszero(expand(diff(r, X) - f))
+    end
+end
