@@ -144,12 +144,6 @@ const HOST_GUARDS = Dict{Tuple{String,Int},Vector{Any}}(
     # 3.5 #44, Int[u] by x -> log(a x^n) when u x is a function of it: tried for every
     # integrand that comes to it, and its FunctionOfLog[Cancel[x u], x] cancels first
     ("3-logarithms/3.5-Miscellaneous-logarithms.json", 44) => Any[Any["HasLogQ", "u", "x"]],
-    # 4.1.0.2 #16, Int[(a sec)^m (b tan)^n] := a/f Subst[Int[(a x)^(m-1) (x^2-1)^((n-1)/2)],
-    # x, Sec[e+f x]] /; IntegerQ[(n-1)/2] && ...: b is in neither its FreeQ nor its result.
-    # Mathematica writes (b tan)^n, n an integer, as b^n tan^n, so there b can only be 1;
-    # here it took the rest of a product (sec(x) tan(x)/(sec(x)^2 + 1), b = 1/(sec(x)^2 + 1))
-    # and gave sec(x)
-    ("4-trig/4.1-sine/4.1.0.2-(a-trg)^m-(b-tan)^n.json", 16) => Any[Any["EqQ", "b", 1]],
 )
 
 # Block[{$ShowSteps = False, …}, body]: the body (its bindings only turn off step display).
