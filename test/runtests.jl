@@ -1265,3 +1265,16 @@ end
         @test r !== nothing && iszero(expand(diff(r, X) - f))
     end
 end
+
+@testset "EqQ: a numerically zero difference of large terms is not 'nonzero'" begin
+    X = S.X
+    # 1.2.1.5 #48's guard after #54, on 1/(sqrt(3 - x + 2x^2) (2 + 3x + 5x^2)^3): terms
+    # ~ 10^17, a value ~ 10 in floating point; it is 0
+    h = 247732375 * sqrt(Sym(2)) / 4 - Sym(373112575) / 4
+    g = -310422475 * sqrt(Sym(2)) / 2 + Sym(868577325) / 4
+    @test S.FUNCS["EqQ"](h^2 - 2g * h - g^2, Sym(0))
+    @test !S.FUNCS["EqQ"](h^2 - 2g * h - g^2 + 1, Sym(0))
+    f = 1 / (sqrt(3 - X + 2X^2) * (2 + 3X + 5X^2)^3)       # 1.2.1.5 #85
+    r = S.integrate(f, X; timeout = 60)
+    @test r !== nothing && S._verify(r, f)
+end
