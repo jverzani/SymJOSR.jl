@@ -287,6 +287,8 @@ function _expand_integrand(u::Sym)
     # fractions, each term times the other factors (SmartApart[RationalFunctionFactors[u,
     # x]] times NonrationalFunctionFactors[u, x]): sin(x)/(x^3 + x^2) is sin(x)/x^2 -
     # sin(x)/x + sin(x)/(x + 1), each a rule's integrand
+    v = _expand_exp_linear(u)
+    v === nothing || return v
     v = _expand_rational_factors(u)
     v === nothing || return v
     v = _apart_kernel(u)
@@ -649,3 +651,49 @@ FUNCS["FunctionOfLog"] = (u, x) -> _function_of_log(_s(u))
 # HasLogQ[u, x]: u has a log of something in x (ours: 3.5 #44's quick test)
 _has_log(u) = u isa Sym && ((u.kind == SymJ.FN && u.name === :log && has(u, X)) || any(_has_log, u.args) || any(_has_log, u.exps))
 FUNCS["HasLogQ"] = (u, x) -> _has_log(_s(u))
+
+# RUBI's ExpandIntegrand[u (a + b F^v)^m (c + d F^v)^n, x], m and n integers, n < 0:
+# partial fractions in y = F^v of the factors linear in y, each term times the rest of u.
+# Here every power of F with x in its exponent is to be F^(k v), k an integer (so u is a
+# rational function of y times factors without one), and the denominator's factors with
+# y linear in y: x^2 F^v/((a + b F^v)(a + 1 + b F^v)) is (a + 1) x^2/(b (a + 1 + b F^v))
+# - a x^2/(b (a + b F^v)) (from the arccoth/arccot of a + b F^v by parts, 5.4.1 #225,
+# 7.4.1 #291, #292). Nothing otherwise.
+function _expand_exp_linear(u::Sym)
+    pows = Sym[]
+    _x_exponent_powers!(pows, u)
+    isempty(pows) && return nothing
+    F, v = pows[1].args
+    y = Sym(:𝓎)
+    w = u
+    for p in unique(pows)
+        k = expand(p.args[2] / v)
+        (isequal(p.args[1], F) && _isinteger(k)) || return nothing
+        w = subs(w, p => y^k)
+    end
+    has(subs(w, y => Sym(:𝓏)), X) || return nothing   # x also outside the powers of F
+    w = SymJ.together(w)
+    _, d = SymJ.numer_denom(w)
+    has(d, y) || return nothing
+    for (f, _) in _factor_list(SymJ.factor(d))
+        has(f, y) && !(FUNCS["PolyQ"](f, y) && FUNCS["Exponent"](f, y) == 1) && return nothing
+    end
+    r = try SymJ.apart(w, y) catch; return nothing end
+    r.kind == SymJ.ADD || return nothing
+    subs(r, y => F^v)
+end
+# the powers F^e of u with F free of x and x in e
+function _x_exponent_powers!(out, u::Sym)
+    if u.kind == SymJ.POW && _free(u.args[1], X) && has(u.args[2], X)
+        push!(out, u)
+    elseif u.kind == SymJ.MUL
+        for (b, k) in zip(u.args, u.exps)
+            _free(b, X) && has(k, X) && push!(out, b^k)
+        end
+    end
+    foreach(a -> _x_exponent_powers!(out, a), u.args)
+    out
+end
+# the factors of a product with their exponents
+_factor_list(e::Sym) = e.kind == SymJ.MUL ? collect(zip(e.args, e.exps)) :
+    e.kind == SymJ.POW ? [(e.args[1], e.args[2])] : [(e, SymJ.ONE)]
