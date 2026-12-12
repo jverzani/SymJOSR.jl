@@ -71,12 +71,19 @@ function _value_at(u::Sym, x::Sym = Sym(:𝓍), xv = 0.43 + 0.29im)
     end
 end
 # d = u - v is not zero at a generic point (a test that never wrongly says nonzero for an
-# exact zero, as the value of an exact zero is 0)
+# exact zero, as the value of an exact zero is 0). Its rounding error is relative to the
+# sizes of what is added, d's terms as well as u and v: EqQ[h^2 - 2 g h - g^2, 0] with
+# g, h ~ 10^8 in sqrt(2) (1.2.1.5 #48's guard, after #54) has terms ~ 10^17 and a value ~ 10
+# in floating point, where u - v alone gave a scale ~ 10, and so "nonzero": #54 then took
+# its own results again and again, with ever larger coefficients (1.2.1.5 #78, #85, ...).
 function _numerically_nonzero(d::Sym, u::Sym, v::Sym)
     dv = _value_at(d)
     dv === nothing && return false
-    uv, vv = _value_at(u), _value_at(v)
-    scale = 1 + (uv === nothing ? 0.0 : abs(uv)) + (vv === nothing ? 0.0 : abs(vv))
+    scale = 1.0
+    for w in (u, v, (d.kind == SymJ.ADD ? d.args : ())...)
+        wv = _value_at(w)
+        wv === nothing || (scale += abs(wv))
+    end
     abs(dv) > 1e-8 * scale
 end
 
