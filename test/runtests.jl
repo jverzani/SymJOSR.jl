@@ -1227,3 +1227,22 @@ end
     t = only(filter(x -> x["id"] == 80, S.JSON.parsefile(joinpath(S.rules_dir(), "tests/8-special/8.10-Formal-derivatives.json"))["tests"]))
     @test first(S._run_problem(t["expression"], R, 30.0; expected = t["expected_result"])) === :verified
 end
+
+@testset "ExpandIntegrand: partial fractions in a power F^v (RUBI's u (a + b F^v)^m (c + d F^v)^n)" begin
+    X = S.X
+    E = S.FUNCS["ExpandIntegrand"]
+    @syms a b c d f
+    y = f^(c + d * X)
+    u = y * X^2 / ((a + b * y) * (a + 1 + b * y))
+    r = E(u, X)
+    @test r.kind == SymJ.ADD && iszero(simplify(r - u))
+    @test isequal(S._expand_exp_linear(X / (1 + exp(2X))), nothing)   # a quadratic in exp(x)
+    @test isequal(S._expand_exp_linear(exp(X) * X), nothing)          # no denominator
+    # 5.4.1 #225, 7.4.1 #291 and #292 (acot and acoth of a + b f^(c + d x), by parts)
+    R = S.load_rules()
+    for (file, id) in (("5-inverse/5.4-inverse/5.4.1-Inverse-cotangent-functions.json", 225),
+                       ("7-inverse/7.4-inverse/7.4.1-Inverse-hyperbolic-cotangent-functions.json", 291))
+        t = only(filter(x -> x["id"] == id, S.JSON.parsefile(joinpath(S.rules_dir(), "tests", file))["tests"]))
+        @test first(S._run_problem(t["expression"], R, 60.0; expected = t["expected_result"])) === :verified
+    end
+end
